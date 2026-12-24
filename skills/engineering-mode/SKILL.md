@@ -9,6 +9,8 @@ description: Main router for self-contained engineering tasks using embedded Sol
 
 ## 1. 通用入口
 
+- **强制澄清**：遇到任何可能存在分歧、歧义、不确定、多解或需要取舍的地方，必须先向使用者提问（`ask_user_question` 优先），得到明确回复后再继续任务；不得擅自假设或替使用者做决定。
+
 1. 明确操作者目标、任务书、输入、输出路径、允许修改范围和验收标准。
 2. 多步骤任务建立 todo；复杂跨专业任务加载 `engineering-teams`。
 3. 检查对应外部应用和桥接运行时是否可用。不可用就报告缺少的软件、Python/.NET、MCP 服务或许可，不模拟成功。
@@ -27,7 +29,8 @@ description: Main router for self-contained engineering tasks using embedded Sol
 | Office 文档 | `runtime/modules/office` | `office_status/open/read`；已有文件先备份 | `office_render`、`office_save` 回读 |
 | 小队分工 | 原生 `engine_team_*` + 核心 `subagent` | 角色、输入、产物与验收标准 | 信箱、artifact 哈希、独立复核 |
 | 跨对话承接 | 原生 `engine_memory_*` | 当前工作区 `.dsh-engine-mode/memory` | 记忆 ID + 当前文件/Git 复核 |
-| 本地版本 | 原生 `engine_git` | status/diff/log；写操作需批准 | 差异、验证、提交输出 |
+| 本地版本 | 原生 `engine_git` | status/diff/log；写操作需批准 | 差异、验证、提交输出；checkpoint 可用 artifact `refs` |
+| 工具数据链 | 原生 `engine_ref` | `memory:/artifact:/team:/review:/profile:` refs | 紧凑摘要或按需完整记录 |
 
 ## 3. 工程安全与回读
 
@@ -40,7 +43,7 @@ description: Main router for self-contained engineering tasks using embedded Sol
 ## 4. 团队信息互通
 
 - 上游决策用 `engine_team_send` 定向或广播；下游开始先 `engine_team_inbox`。
-- 大文件通过 `engine_team_artifact` 登记路径和 SHA-256，消息只传摘要和哈希。
+- 大文件通过 `engine_team_artifact` 登记路径和 SHA-256，返回 `artifact:<teamId>/<name>`；消息可用 `refs` 携带引用而不重复正文，接收方用 `engine_ref` 解析摘要（`detail:"full"` 按需取完整记录）。
 - 审查、修复、复验分开；候选变化后重新验证受影响项。
 - 队长必须回读成员产物，不能把互不知情的并行输出直接拼接成交付。
 

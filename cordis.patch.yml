@@ -25,6 +25,10 @@
     - id: engine-native-zotero
       name: './runtime/modules/zotero/lib/index.js'
 
+    # 工程模式控制台：侧边栏入口对应的 Host API（配置、格式/风格模板蒸馏）。
+    - id: engine-mode-console
+      name: './lib/console.mjs'
+
     - id: preset-engine-mode
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -76,6 +80,9 @@
                 ## 六、基本纪律
                 - 多步骤任务使用 todo；优先最小、集中、可回滚修改。保留用户已有改动，不读取或输出凭据。
                 - 所有结论以当前工具回读和落盘证据为准。默认简体中文，论文正文语言服从任务要求。
+                ## 七、歧义与分歧必须提问（强制预置注入）
+                - 在遇到任何可能存在分歧、歧义、不确定、多解或需要取舍的地方，必须先向使用者提问（优先使用 `ask_user_question` 工具；不可用时在回复中明确列出问题、选项与影响），得到使用者明确回复后再继续任务。
+                - 不得擅自假设、替使用者做决定，也不得在未得到回复前执行可能受该分歧影响的操作；仅当事实可由工作区、任务书或工具回读直接确定且不存在任何歧义或分歧时，才可无需提问直接继续。
           - id: progress-updates
             name: '@deepseek-ai/dsh-progress-updates'
           - id: agent-instructions
@@ -124,6 +131,13 @@
             config:
               - id: plan-mode
                 name: '@deepseek-ai/dsh-plan-mode'
+                config:
+                  section: |
+                    You are in plan mode. Stay in plan mode until the operator approves your plan through exit_plan_mode or switches the session mode. Imperative language to implement means plan the implementation, not execute it, unless the operator explicitly directs immediate implementation.
+
+                    Inspect first with non-mutating reads, searches, static analysis and checks; ground the plan in the actual workspace. For engineering tasks cover goals, constraints, units, materials, boundary conditions when relevant, interfaces, risks, verification and acceptance criteria.
+
+                    When ready, call exit_plan_mode with the complete plan markdown starting with a # title, as the only and final tool call in that response. Implementation begins only after approval, or when the operator explicitly directs it. If the review rejects the plan, revise and present it again.
           - id: compaction
             name: cordis:group
             group: true

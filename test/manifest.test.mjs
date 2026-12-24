@@ -11,7 +11,7 @@ const json = (path) => JSON.parse(read(path));
 test('manifest is self-contained and localized metadata is valid', () => {
   const manifest = json('package.json');
   assert.equal(manifest.name, 'dsh-engine-mode');
-  assert.equal(manifest.version, '2.0.0');
+  assert.equal(manifest.version, '2.3.0');
   assert.equal(manifest.dependencies, undefined);
   assert.equal(manifest.optionalDependencies, undefined);
   assert.equal(manifest.dsh.bundle.patch, './cordis.patch.yml');
@@ -57,6 +57,48 @@ test('embedded modules and research skills are physically present', () => {
   const count = readdirSync(skills).filter((name) => existsSync(join(skills, name, 'SKILL.md'))).length;
   assert.equal(count, 75);
   assert.ok(existsSync(join(root, 'runtime', 'research', 'LICENSE')));
+});
+
+test('embedded modules are Host-only and never advertise missing client bundles', () => {
+  const modules = join(root, 'runtime', 'modules');
+  for (const name of readdirSync(modules)) {
+    const manifest = json(`runtime/modules/${name}/package.json`);
+    assert.equal(manifest.dsh?.client, undefined, `${name} must not declare dsh.client`);
+  }
+});
+
+test('console registers a web client sidebar entry and host API routes', () => {
+  const manifest = json('package.json');
+  assert.equal(manifest.exports['./client'], './client.js');
+  assert.equal(manifest.dsh.client.platform, 'web');
+  assert.ok(manifest.files.includes('client.js'));
+  const client = read('client.js');
+  assert.match(client, /window\.__ModuleLoader__\.load/);
+  assert.match(client, /id: 'dsh-engine-mode'/);
+  assert.match(client, /sidebar\.panellist/);
+  assert.match(client, /name: 'main'/);
+  assert.match(client, /\/engine-mode-console\/api/);
+  assert.match(client, /reviewLoop/);
+  assert.match(client, /em-review-loop/);
+  assert.match(client, /\.docx,\.pdf/);
+  assert.match(client, /\.txt,\.md,\.docx,\.pdf/);
+  assert.ok(existsSync(join(root, 'skills', 'document-format-studio', 'scripts', 'pdf_profile.py')));
+  assert.match(client, /em-use-model-/);
+  assert.match(client, /useModel/);
+  const nativeSource = read('lib/native.mjs');
+  assert.match(nativeSource, /register\('engine_ref'/);
+  assert.match(nativeSource, /resolveRef\(/);
+  assert.match(read('cordis.patch.yml'), /歧义与分歧必须提问/);
+  assert.match(read('docs/PROTOCOL.md'), /engine_ref/);
+  const patch = read('cordis.patch.yml');
+  assert.match(patch, /name: '\.\/lib\/console\.mjs'/);
+  assert.ok(existsSync(join(root, 'lib', 'console.mjs')));
+  assert.ok(existsSync(join(root, 'lib', 'customization.mjs')));
+});
+
+test('engine-mode preset supplies the plan-mode section required by current DSH', () => {
+  const patch = read('cordis.patch.yml');
+  assert.match(patch, /name: '@deepseek-ai\/dsh-plan-mode'\r?\n\s+config:\s*\r?\n\s+section: \|\s*\r?\n\s+\S/);
 });
 
 test('all local skills have frontmatter and required scripts exist', () => {

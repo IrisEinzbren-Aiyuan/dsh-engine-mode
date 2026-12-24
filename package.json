@@ -1,6 +1,6 @@
 {
   "name": "dsh-engine-mode",
-  "version": "2.0.0",
+  "version": "2.3.0",
   "private": true,
   "description": "Self-contained DSH engineering agent with embedded CAD, CAE, CATIA, Zotero, Office and research skills plus native teams, workspace memory, Git, intent interception and review.",
   "type": "module",
@@ -8,12 +8,14 @@
   "main": "index.js",
   "exports": {
     ".": "./index.js",
+    "./client": "./client.js",
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
   "files": [
     "index.js",
+    "client.js",
     "lib",
     "runtime",
     "cordis.patch.yml",
@@ -25,12 +27,22 @@
     "!**/*.bak*",
     "icon.svg",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE",
     "THIRD_PARTY_NOTICES.md"
   ],
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
     }
   },
   "engines": {
@@ -47,9 +59,10 @@
     "@deepseek-ai/schemastery": ">=3.18.0 <4"
   },
   "scripts": {
-    "test": "npm run test:manifest && npm run test:native && npm run test:unit",
+    "test": "npm run test:manifest && npm run test:native && npm run test:console && npm run test:unit",
     "test:manifest": "node --test test/manifest.test.mjs",
     "test:native": "node --test test/native.test.mjs",
+    "test:console": "node --test test/console.test.mjs",
     "test:unit": "python -m unittest discover -s test -p \"test_*.py\""
   },
   "keywords": [

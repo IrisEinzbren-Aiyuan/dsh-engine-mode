@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Distill explainable writing-style metrics from local text, Markdown, or DOCX."""
+"""Distill explainable writing-style metrics from local text, Markdown, DOCX, or PDF."""
 
 from __future__ import annotations
 
@@ -58,11 +58,48 @@ def docx_text(path: Path) -> str:
     return "\n\n".join(paragraphs)
 
 
+def pdf_text(path: Path) -> str:
+    """Extract plain text from a PDF with PyMuPDF (preferred) or pypdf."""
+    try:
+        try:
+            import pymupdf as fitz  # PyMuPDF
+        except ImportError:
+            import fitz  # older PyMuPDF
+    except ImportError:
+        try:
+            from pypdf import PdfReader
+        except ImportError as error:
+            raise StyleError("PDF support requires PyMuPDF (fitz) or pypdf; install one of them in the Python used by the plugin") from error
+        try:
+            reader = PdfReader(str(path))
+            text = "\n\n".join(((page.extract_text() or "")).strip() for page in reader.pages).strip()
+        except Exception as error:
+            raise StyleError(f"Cannot parse PDF {path}: {error}") from error
+    else:
+        try:
+            document = fitz.open(str(path))
+            try:
+                text = "\n\n".join(((page.get_text("text") or "")).strip() for page in document).strip()
+            finally:
+                document.close()
+        except Exception as error:
+            raise StyleError(f"Cannot parse PDF {path}: {error}") from error
+    if not text.strip():
+        raise StyleError(f"Source PDF has no extractable text (scanned PDFs are not supported): {path}")
+    return text
+
+
 def read_source(path_text: str) -> tuple[Path, str]:
     path = Path(path_text).expanduser().resolve()
-    if not path.is_file() or path.suffix.lower() not in {".txt", ".md", ".docx"}:
-        raise StyleError(f"Expected an existing .txt, .md, or .docx file: {path}")
-    text = docx_text(path) if path.suffix.lower() == ".docx" else path.read_text(encoding="utf-8-sig")
+    suffix = path.suffix.lower()
+    if not path.is_file() or suffix not in {".txt", ".md", ".docx", ".pdf"}:
+        raise StyleError(f"Expected an existing .txt, .md, .docx, or .pdf file: {path}")
+    if suffix == ".docx":
+        text = docx_text(path)
+    elif suffix == ".pdf":
+        text = pdf_text(path)
+    else:
+        text = path.read_text(encoding="utf-8-sig")
     if not text.strip():
         raise StyleError(f"Source has no readable text: {path}")
     return path, text
@@ -187,6 +224,18 @@ def command_audit(args) -> dict:
     return report
 
 
+def command_extract(args) -> dict:
+    path, text = read_source(args.input)
+    limit = max(1, min(20000, int(args.max_chars)))
+    truncated = len(text) > limit
+    return {
+        "source": {"path": str(path), "sha256": sha256(path)},
+        "characters": len(text),
+        "truncated": truncated,
+        "text": text[:limit],
+    }
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -195,6 +244,10 @@ def build_parser() -> argparse.ArgumentParser:
     learn.add_argument("--name")
     learn.add_argument("--output", required=True)
     learn.set_defaults(function=command_learn)
+    extract = commands.add_parser("extract")
+    extract.add_argument("input")
+    extract.add_argument("--max-chars", type=int, default=8000)
+    extract.set_defaults(function=command_extract)
     audit = commands.add_parser("audit")
     audit.add_argument("input")
     audit.add_argument("--profile", required=True)

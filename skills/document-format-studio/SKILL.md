@@ -1,11 +1,11 @@
 ---
 name: document-format-studio
-description: Learn, distill, edit, and audit DOCX paper-format templates. Use for school or journal templates, page margins, Word styles, fonts, spacing, indentation, and format compliance.
+description: Learn, distill, edit, and audit DOCX paper-format templates, and extract approximate layout profiles from PDF templates. Use for school or journal templates, page margins, Word styles, fonts, spacing, indentation, and format compliance.
 ---
 
 # Document format studio
 
-把参考 DOCX 转成可审查、可修改、可复用的 JSON 格式档案。脚本只使用 Python 标准库，直接解析 DOCX 内的 OOXML；真实 Word 排版修改优先通过 Office 插件完成。
+把参考 DOCX 转成可审查、可修改、可复用的 JSON 格式档案。DOCX 脚本只使用 Python 标准库，直接解析 OOXML；PDF 参考文件由 `scripts/pdf_profile.py` 提取近似的页面与字体布局（需要 Python 安装 `pymupdf` 或 `pypdf`）。真实 Word 排版修改优先通过 Office 插件完成。
 
 ## 工作流
 
@@ -24,6 +24,18 @@ python scripts/docx_profile.py audit candidate.docx --profile format-profile.jso
 ```
 
 `audit` 退出码：0 表示所覆盖字段一致，1 表示存在差异，2 表示输入或解析错误。通过仅代表脚本覆盖的 OOXML 字段通过，不代表内容、分页或学校全部要求合格。
+
+## PDF 参考模板
+
+当操作者只提供 `.pdf` 模板时，用 `scripts/pdf_profile.py learn` 生成 `kind: "pdf-layout"` 的近似布局档案：
+
+```powershell
+python scripts/pdf_profile.py learn reference.pdf --name school-template --output format-profile.pdf.json
+```
+
+- PDF 没有 OOXML 样式 ID：档案只记录逐页页面尺寸、文本块最小外接边距、字体/字号/粗斜体聚合与文本行数，用于大致对齐版式，不能替代 `docx_profile.py audit` 的逐字段审计。
+- `docx_profile.py update/audit` 面向 DOCX OOXML 档案；不要把 PDF 布局档案当作 OOXML 档案去审计 DOCX 候选。
+- 扫描版 PDF 没有可提取文本时会报错；请改用可复制文本的 PDF 或原始 DOCX。
 
 ## 档案内容
 

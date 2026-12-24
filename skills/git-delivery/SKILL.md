@@ -19,7 +19,7 @@ description: Native local Git version checkpoints, evidence-based delivery, safe
 
 - 非 Git 工作区：解释初始化会创建 `.git`，操作者同意后调用 `engine_git {action:"init",approve:true}`。
 - 操作者要求检查点时，先核对状态、差异、验证结果和审核门禁。
-- 调用 `engine_git {action:"checkpoint",approve:true,message:"...",files:["明确相对路径"]}`。
+- 调用 `engine_git {action:"checkpoint",approve:true,message:"...",files:["明确相对路径"],refs:["artifact:<teamId>/<name>"]}`；`files` 可省略，直接用已登记 artifact refs 解析为工作区相对路径，避免重复路径与 token。
 - 原生工具拒绝绝对路径和 `..`，不暴露 push/reset/rebase。需要这些操作时另行获得操作者明确指令并用核心 shell 执行。
 
 ## 交付记录

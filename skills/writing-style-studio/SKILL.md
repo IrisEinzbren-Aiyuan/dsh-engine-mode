@@ -1,6 +1,6 @@
 ---
 name: writing-style-studio
-description: Learn and distill an author's writing style from local TXT, Markdown, or DOCX samples, then compare drafts with explainable rhythm and wording metrics without promising AI-detector evasion.
+description: Learn and distill an author's writing style from local TXT, Markdown, DOCX, or PDF samples, then compare drafts with explainable rhythm and wording metrics without promising AI-detector evasion.
 ---
 
 # Writing style studio
@@ -21,7 +21,7 @@ python scripts/style_profile.py learn sample-1.docx sample-2.md --name author-de
 python scripts/style_profile.py audit draft.txt --profile style-profile.json --output style-audit.json
 ```
 
-支持 `.txt`、`.md`、`.docx`，输入按 UTF-8 读取。DOCX 通过 OOXML 提取段落文本，不读取批注或隐藏元数据。
+支持 `.txt`、`.md`、`.docx`、`.pdf`。文本类输入按 UTF-8 读取；DOCX 通过 OOXML 提取段落文本，不读取批注或隐藏元数据；PDF 通过 `pymupdf`（旧名 `fitz`）或 `pypdf` 提取可读文本（需要运行插件的 Python 安装其一；扫描版 PDF 不支持并会报错）。
 
 档案包含：
 

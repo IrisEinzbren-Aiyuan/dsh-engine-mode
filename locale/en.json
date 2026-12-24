@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Engineering mode",
-    "description": "Self-contained DSH engineering agent. Embedded SolidWorks, AutoCAD, CATIA, Abaqus, Zotero, Office, and 75 research-writing skills; native team mailboxes, workspace memory, Git, intent interception, format/style profiling, and per-task review. No other DSH plugin or package dependency is required. Create a new session and choose Engineering mode. External desktop applications and their local bridge runtimes are still required. Review is off by default and can be enabled per task. Verify real engineering results, citations, and layout; AI-detector outcomes are not guaranteed.",
+    "description": "Self-contained DSH engineering agent. Embedded SolidWorks, AutoCAD, CATIA, Abaqus, Zotero, Office, and 75 research-writing skills; native team mailboxes, workspace memory, Git, intent interception, format/style profiling, and per-task review. No other DSH plugin or package dependency is required. Create a new session and choose Engineering mode. External desktop applications and their local bridge runtimes are still required. Review is off by default and can be enabled per task. Verify real engineering results, citations, and layout; AI-detector outcomes are not guaranteed. A sidebar console adjusts configuration and a review-loop switch, and distills uploaded DOCX/PDF format and style templates locally. Supports default-model distillation, shared tool data refs, and mandatory clarification questions.",
     "detail": "docs/DETAIL.md"
   }
 }
