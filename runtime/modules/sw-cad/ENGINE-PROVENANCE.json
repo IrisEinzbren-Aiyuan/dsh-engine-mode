@@ -1,0 +1,10 @@
+{
+  "name": "dsh-sw-cad",
+  "version": "3.3.4",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/27painter/dsh-sw-cad.git"
+  },
+  "note": "Vendored runtime component of dsh-engine-mode; no external DSH plugin installation is used at runtime."
+}

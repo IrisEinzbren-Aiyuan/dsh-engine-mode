@@ -1,0 +1,10 @@
+{
+  "name": "@copylee/dsh-office",
+  "version": "1.2.2",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/copylee711/dsh-office.git"
+  },
+  "note": "Vendored runtime component of dsh-engine-mode; no external DSH plugin installation is used at runtime."
+}
