@@ -8,7 +8,7 @@
 |---|---|
 | 插件名 | `dsh-engine-mode` |
 | 预设 | `engine-mode` / 工程模式 |
-| 版本 | 2.3.0 |
+| 版本 | 2.5.0 |
 | 宿主要求 | DSH ≥ 0.2.2-rc.2，Node ≥ 22.19.0 |
 | 平台 | Windows（`win32`） |
 | 许可 | 原创代码 MIT；内嵌第三方组件保留各自许可 |
@@ -16,6 +16,12 @@
 详细文档：[能力说明](./docs/CAPABILITIES.md) · [协议参考](./docs/PROTOCOL.md) · [第三方归属](./THIRD_PARTY_NOTICES.md)
 
 ![工程模式工作流示意](./docs/preview.svg)
+
+## 版本亮点（v2.5.0）
+
+- 插件自身逻辑统一为 **JavaScript（Node.js ESM）**：本地审核门禁由 `review_gate.py` 迁移为 Node 的 `review_gate.js`（含测试 `test/review-gate.test.js`）。
+- 论文格式从“上传蒸馏”改为「模板文件夹」自动匹配套用（v2.4.0）：写作时复制模板副本套用，不修改模板原文件。
+- 重构收敛：宿主 MCP 解析器合并到 `runtime/shared/host-mcp.mjs`、移除生成 `.d.ts`、精简模块 `package.json`、抽取 Zotero `note-html`/`request-guard` 子模块并新增单测（含真实本地 API 冒烟）。
 
 ## 设计目标
 
@@ -314,11 +320,12 @@ npm test
 | `test:manifest` | `node --test test/manifest.test.mjs` | 发行清单自包含、语言元信息、内嵌模块与技能存在性、补丁引用 |
 | `test:native` | `node --test test/native.test.mjs` | 原生小队、产物哈希、记忆、Git 批准拦截等 |
 | `test:console` | `node --test test/console.test.mjs` | 控制台 Host API（配置保存、模板文件夹扫描与校验、隔离与权限）与客户端边栏/主页面注册 |
+| `test:zotero` | `node --test test/zotero-domain.test.mjs test/zotero-note-html.test.mjs test/zotero-router-guard.test.mjs test/zotero-live.test.mjs` | Zotero 领域纯函数/子模块单测 + 真实本地 API 冒烟（不可达自动跳过） |
 | `test:review` | `node --test test/review-gate.test.js` | 审核门禁（Node review_gate） |
 
 更多实现细节（工具参数/返回结构、存储格式、外部接口协议、兼容与迁移、退出码约定）见 [`docs/PROTOCOL.md`](./docs/PROTOCOL.md)；能力矩阵与外部前置条件见 [`docs/CAPABILITIES.md`](./docs/CAPABILITIES.md)。
 
-### 兼容性说明（v1.x → v2.4.0）
+### 兼容性说明（v1.x → v2.5.0）
 
 - 移除对其他 DSH 插件的运行时依赖；原 `@local/dsh-preset-research-writing`、`dsh-sw-cad`、Hindsight 依赖改为 `runtime/` 内嵌资源。
 - Agent Teams 的 `dag_*` 与 Hindsight 工具由原生 `engine_team_*` / `engine_memory_*` 取代。
@@ -328,6 +335,7 @@ npm test
 - v2.2.0：模板上传支持 `.pdf`（新增 `pdf_profile.py`，并让 `style_profile.py` 支持 PDF 文本抽取）；基础配置新增「循环审核」开关（`reviewLoop`，默认 `false`）。
 - v2.3.0：新增模型增强蒸馏（`useModel`，调用默认 DSH 模型生成 `modelDistillation`）；人设预置注入“任何潜在分歧/歧义必须先提问并等待回复”；新增 `engine_ref` 数据链与各工具 `refs`（team_send 可仅带 refs、artifact/memory 可带 refs、git checkpoint 可引用 artifact、memory_search 默认紧凑摘要）。
 - v2.4.0：移除模板蒸馏与文风蒸馏（`docx_profile.py` / `pdf_profile.py` / `style_profile.py`、`/learn/*`、`/delete`、`modelDistillation`、`formats/`、`styles/`、`profile:` ref）；新增「模板文件夹」配置（`templateFolder`）与 `/state`+`/config` 接口，会话自动匹配并复制副本套用模板、不修改模板原文件。
+- v2.5.0：插件自身实现语言统一为 JavaScript（`review_gate.py` → `review_gate.js`）；文档与测试相应更新；`package.json` 版本 2.5.0。
 
 ## 许可证与致谢
 
