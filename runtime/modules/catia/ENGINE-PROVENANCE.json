@@ -1,7 +1,7 @@
 {
-  "name": "dsh-catia-mcp",
-  "version": "0.1.0",
+  "name": "dsh-engine-mode-catia",
+  "version": "1.0.0",
   "license": "MIT",
   "repository": null,
-  "note": "Vendored runtime component of dsh-engine-mode; no external DSH plugin installation is used at runtime."
+  "note": "Original dsh-engine-mode native module (batch-1 reimplementation). Replaces the previously vendored dsh-catia-mcp wrapper; no external DSH plugin code or installation is referenced at runtime."
 }

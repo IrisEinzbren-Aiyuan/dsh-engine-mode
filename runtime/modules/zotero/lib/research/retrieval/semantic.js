@@ -1,7 +1,7 @@
 import { hash, invalid } from '../store.js';
 // Only an operator-configured loopback endpoint can receive text. Never accept
 // an endpoint, credentials or a model name from the conversation.
-export async function semantic(c, r, question, label, count, sources) {
+export async function semantic(c, r, { question, label, count, sources }) {
     const endpoint = process.env.DSH_ZOTERO_EMBEDDING_URL;
     const model = process.env.DSH_ZOTERO_EMBEDDING_MODEL;
     if (!endpoint || !model)

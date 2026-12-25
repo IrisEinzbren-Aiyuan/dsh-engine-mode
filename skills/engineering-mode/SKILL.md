@@ -14,7 +14,7 @@ description: Main router for self-contained engineering tasks using embedded Sol
 1. 明确操作者目标、任务书、输入、输出路径、允许修改范围和验收标准。
 2. 多步骤任务建立 todo；复杂跨专业任务加载 `engineering-teams`。
 3. 检查对应外部应用和桥接运行时是否可用。不可用就报告缺少的软件、Python/.NET、MCP 服务或许可，不模拟成功。
-4. 按需加载 `research-writing-overview`、`document-format-studio`、`writing-style-studio`、`engineering-review`、`git-delivery`、`solidworks-automation`、`autocad-mcp-pro`、`workspace-memory`。
+4. 按需加载 `research-writing-overview`、`document-format-studio`、`engineering-review`、`git-delivery`、`solidworks-automation`、`autocad-mcp-pro`、`workspace-memory`。
 5. 每个阶段保存可回读证据；最终只报告真实执行过的检查。
 
 ## 2. 内置工具映射
@@ -30,7 +30,7 @@ description: Main router for self-contained engineering tasks using embedded Sol
 | 小队分工 | 原生 `engine_team_*` + 核心 `subagent` | 角色、输入、产物与验收标准 | 信箱、artifact 哈希、独立复核 |
 | 跨对话承接 | 原生 `engine_memory_*` | 当前工作区 `.dsh-engine-mode/memory` | 记忆 ID + 当前文件/Git 复核 |
 | 本地版本 | 原生 `engine_git` | status/diff/log；写操作需批准 | 差异、验证、提交输出；checkpoint 可用 artifact `refs` |
-| 工具数据链 | 原生 `engine_ref` | `memory:/artifact:/team:/review:/profile:` refs | 紧凑摘要或按需完整记录 |
+| 工具数据链 | 原生 `engine_ref` | `memory:/artifact:/team:/review:` refs | 紧凑摘要或按需完整记录 |
 
 ## 3. 工程安全与回读
 
@@ -49,4 +49,4 @@ description: Main router for self-contained engineering tasks using embedded Sol
 
 ## 5. 写作与审核汇合
 
-论文或技术报告包含工程结果时，先固定模型/仿真证据，再写作。引用只来自真实检索/Zotero；格式和风格分别通过两个 studio 技能处理。操作者开启审核后，最终交付必须通过 `engineering-review` 的哈希门禁。
+论文或技术报告包含工程结果时，先固定模型/仿真证据，再写作。引用只来自真实检索/Zotero；论文格式套用从操作者指定的“模板文件夹”中匹配模板、复制副本后套用，不修改模板原文件（见 `document-format-studio`）。操作者开启审核后，最终交付必须通过 `engineering-review` 的哈希门禁。

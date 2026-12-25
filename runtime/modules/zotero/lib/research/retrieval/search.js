@@ -147,7 +147,7 @@ export async function search(c, a, r) {
     if (a.intent === 'allMatches' && a.mode === 'hybrid')
         invalid('全部匹配请使用关键词检索');
     let engine = a.mode === 'hybrid'
-        ? await semantic(c, r, required(a.question, 2000), s.label, s.members.length, selected)
+        ? await semantic(c, r, { question: required(a.question, 2000), label: s.label, count: s.members.length, sources: selected })
         : undefined;
     // Reward specific terms that occur in few papers instead of ranking all
     // matching synonyms equally (e.g. a population phrase vs a broad field).

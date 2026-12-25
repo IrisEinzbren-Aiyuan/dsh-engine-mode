@@ -1,10 +1,10 @@
 {
-  "name": "dsh-sw-cad",
+  "name": "dsh-engine-mode-sw-cad",
   "version": "3.3.4",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/27painter/dsh-sw-cad.git"
   },
-  "note": "Vendored runtime component of dsh-engine-mode; no external DSH plugin installation is used at runtime."
+  "note": "dsh-engine-mode native module (batch reimplementation): engine-mode facade entry over its own core. Core derived from dsh-sw-cad (MIT); attribution retained in THIRD_PARTY_NOTICES. No external DSH plugin is referenced or required at runtime."
 }

@@ -1,3 +1,5 @@
+// GENERATED — do not edit by hand. Compiled at runtime by office-core.js;
+// regenerate from @copylee/dsh-office sources (see runtime/modules/office/NOTES.md).
 // dsh-office helper: drives the running Word / Excel / PowerPoint through COM.
 // One JSON command per stdin line, one JSON reply per stdout line.
 // Must stay C# 5 (compiled at runtime by the in-box .NET Framework csc.exe).

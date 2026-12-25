@@ -22,54 +22,12 @@ import { evidenceAction } from '../research/evidence.js';
 import { getReviewEvidence, requireReviewEvidenceId, requireReviewRun, saveReviewEvidence } from '../zotero/review-evidence.js';
 import { listRecent, loadPosition, loadViewState, RECENT_LIMIT, savePosition, saveViewState } from '../zotero/view-state.js';
 import { authorize, patchItem, requestWrite, writeChannelStatus } from '../zotero/write.js';
+import { isTrusted, WRITE_ACTIONS, STATUS_BY_CODE } from './request-guard.js';
+export { isTrusted };
 /** 路由可注入的钩子。 */
 import { researchAction } from '../research/service.js';
 /** 单条条目列表的条数上限，防止 Client 拉爆宿主。 */
 const MAX_LIMIT = 200;
-function isLoopbackHost(hostHeader) {
-    if (!hostHeader)
-        return false;
-    const host = hostHeader.replace(/:\d+$/u, '').toLowerCase();
-    return host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host === '::1';
-}
-export function isTrusted(req) {
-    const site = req.headers['sec-fetch-site'];
-    if (typeof site === 'string' && site.toLowerCase() === 'cross-site')
-        return false;
-    return isLoopbackHost(req.headers.host);
-}
-/**
- * 会改动 Zotero 数据、或会触发 Zotero 弹窗的 action。
- *
- * 光靠回环 + `sec-fetch-site` 挡不住「本机上别的网页/内嵌视图诱导的表单式请求」；
- * 这批 action 额外要求 {@link hasWriteIntent}。
- */
-const WRITE_ACTIONS = new Set([
-    'open-in-zotero',
-    'open-settings',
-    // 会启动用户的默认浏览器并带上刊名/ISSN，跟 open-in-zotero 同类：
-    // 不改 Zotero 数据，但要确认「是本插件的界面在操作」。
-    'open-url',
-    'authorize',
-    'note-create',
-    'note-update',
-    'note-delete',
-    'item-tag',
-    'item-collection',
-    'annotation-patch',
-    'annotation-delete',
-    'annotation-create',
-    'read-position-save',
-    'view-state-save',
-    'research-work',
-    'research-evidence',
-    'review-evidence-save',
-    // 不改 Zotero 数据，但会代表用户外发选中文本，同样要求「本插件的界面在操作」。
-    'translate',
-    // 同样不改 Zotero 数据，但会把刊名发给 easyScholar，并发起外部网络请求。
-    'journal-rank',
-    'journal-tags',
-]);
 /** 自定义写头 + JSON content-type：让任何跨源写都变成需要预检的非简单请求。 */
 function hasWriteIntent(req) {
     if (req.headers[WRITE_HEADER] !== '1')
@@ -99,20 +57,6 @@ function ok(res, data) {
  * 保持与旧行为一致（读端点的 unreachable/disabled 仍是 502），写通道新增的码按
  * Zotero 自己的语义透传，Client 据此区分「重新授权」与「刷新重试」。
  */
-const STATUS_BY_CODE = {
-    zotero_unreachable: 502,
-    zotero_disabled: 502,
-    zotero_not_found: 404,
-    bad_request: 400,
-    internal_error: 500,
-    zotero_need_auth: 401,
-    zotero_denied: 403,
-    zotero_stale: 412,
-    zotero_conflict: 409,
-    zotero_rate_limited: 429,
-    translate_failed: 502,
-    translate_unavailable: 503,
-};
 function toApiError(error) {
     if (error instanceof ZoteroError) {
         const apiError = error.fix === undefined

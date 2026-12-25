@@ -11,7 +11,7 @@ const json = (path) => JSON.parse(read(path));
 test('manifest is self-contained and localized metadata is valid', () => {
   const manifest = json('package.json');
   assert.equal(manifest.name, 'dsh-engine-mode');
-  assert.equal(manifest.version, '2.3.0');
+  assert.equal(manifest.version, '2.5.0');
   assert.equal(manifest.dependencies, undefined);
   assert.equal(manifest.optionalDependencies, undefined);
   assert.equal(manifest.dsh.bundle.patch, './cordis.patch.yml');
@@ -80,11 +80,8 @@ test('console registers a web client sidebar entry and host API routes', () => {
   assert.match(client, /\/engine-mode-console\/api/);
   assert.match(client, /reviewLoop/);
   assert.match(client, /em-review-loop/);
-  assert.match(client, /\.docx,\.pdf/);
-  assert.match(client, /\.txt,\.md,\.docx,\.pdf/);
-  assert.ok(existsSync(join(root, 'skills', 'document-format-studio', 'scripts', 'pdf_profile.py')));
-  assert.match(client, /em-use-model-/);
-  assert.match(client, /useModel/);
+  assert.match(client, /templateFolder/);
+  assert.match(client, /模板文件夹/);
   const nativeSource = read('lib/native.mjs');
   assert.match(nativeSource, /register\('engine_ref'/);
   assert.match(nativeSource, /resolveRef\(/);
@@ -92,6 +89,7 @@ test('console registers a web client sidebar entry and host API routes', () => {
   assert.match(read('docs/PROTOCOL.md'), /engine_ref/);
   const patch = read('cordis.patch.yml');
   assert.match(patch, /name: '\.\/lib\/console\.mjs'/);
+  assert.doesNotMatch(patch, /蒸馏|writing-style-studio/);
   assert.ok(existsSync(join(root, 'lib', 'console.mjs')));
   assert.ok(existsSync(join(root, 'lib', 'customization.mjs')));
 });
@@ -102,16 +100,15 @@ test('engine-mode preset supplies the plan-mode section required by current DSH'
 });
 
 test('all local skills have frontmatter and required scripts exist', () => {
-  const expected = ['document-format-studio', 'engineering-mode', 'engineering-review', 'engineering-teams', 'git-delivery', 'workspace-memory', 'writing-style-studio'];
-  assert.deepEqual(readdirSync(join(root, 'skills')).sort(), expected.sort());
+  const expected = ['document-format-studio', 'engineering-mode', 'engineering-review', 'engineering-teams', 'git-delivery', 'workspace-memory'];
+  const present = readdirSync(join(root, 'skills')).filter((name) => existsSync(join(root, 'skills', name, 'SKILL.md')));
+  assert.deepEqual(present.sort(), expected.sort());
   for (const skill of expected) {
     const content = read(`skills/${skill}/SKILL.md`);
     assert.match(content, new RegExp(`^---\r?\nname: ${skill}\r?\ndescription: .+\r?\n---`));
   }
   for (const script of [
-    'skills/engineering-review/scripts/review_gate.py',
-    'skills/document-format-studio/scripts/docx_profile.py',
-    'skills/writing-style-studio/scripts/style_profile.py',
+    'skills/engineering-review/scripts/review_gate.js',
     'skills/engineering-review/references/review-roles.md',
   ]) assert.ok(existsSync(join(root, script)));
 });

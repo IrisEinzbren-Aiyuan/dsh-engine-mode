@@ -21,7 +21,7 @@
 
 1. **工程模块** — 控制本机 SolidWorks / AutoCAD 建模与出图、CATIA V5 建模、Abaqus/CAE 有限元分析；操作者当前意图优先，冲突与高风险动作先拦截。
 2. **能力模块** — 访问本机 Zotero 文献库、通过 Office 自动化处理文档；复杂任务拆分为小队并通过信箱互通；同一工作区跨对话承接信息；本地 Git 版本管理。
-3. **写作模块** — 内置科研写作技能（检索、精读、综述、论文写作、引用与审稿）；可学习/蒸馏/修改/审计论文格式模板；可学习写作风格并对比草案。
+3. **写作模块** — 内置科研写作技能（检索、精读、综述、论文写作、引用与审稿）；可指定论文模板文件夹，写作时自动匹配并套用模板（复制副本，不改模板原文件）。
 4. **审核模块** — 由操作者按任务单独开启的循环审核；支持预设审查身份；候选变化使旧批准失效，最终以哈希门禁为准。
 
 ## 核心特性
@@ -29,11 +29,11 @@
 - **自包含**：运行时组件全部随包分发于 `runtime/`；`package.json` 没有 `dependencies`，只声明 DSH 宿主提供的核心 `peerDependencies`。不要求安装其他 DSH 插件。
 - **操作者意图优先**：原生系统提示词规则 + 工程模式人设共同约束——当前明确的指令高于历史记忆、模板默认值和技能惯例；冲突、覆盖、删除、昂贵仿真、Git 写入或关键输入缺失时先拦截并请求决定。
 - **证据导向交付**：CAD/CAE 结果需读回几何、尺寸、特征树、`.sta`/`.msg`/ODB、渲染等证据；检查未运行或不可读时报告 `BLOCKED` / `NOT_RUN`，不报成功。
-- **本地优先**：小队、记忆、审核、格式/风格档案保存在当前工作区 `.dsh-engine-mode/`，不向其他工作区或外部服务自动同步，不保存凭据。
+- **本地优先**：小队、记忆、审核保存在当前工作区 `.dsh-engine-mode/`，不向其他工作区或外部服务自动同步，不保存凭据；论文模板文件夹由操作者指定，仅只读引用。
 - **可审查的审核门禁**：`engineering-review` 把任务书与交付物的 SHA-256 绑定到轮次与批准状态。
-- **侧边栏控制台**：插件自带 Web 客户端与全局 Host 控制台；左侧边栏的「工程模式」入口打开次级界面，可调整原生规则、循环审核开关、自定义指引、默认格式/风格模板，并上传 DOCX/PDF/TXT/MD 样文一键蒸馏与删除模板；蒸馏可选启用当前默认 DSH 模型生成结构化补充指南。
+- **侧边栏控制台**：插件自带 Web 客户端与全局 Host 控制台；左侧边栏的「工程模式」入口打开次级界面，可调整原生规则、循环审核开关、自定义指引，并指定论文模板文件夹、扫描其中的模板文件。
 - **预置强制提问**：工程模式人设始终注入“遇到任何可能存在分歧、歧义、不确定、多解或取舍时必须先向使用者提问并等待明确回复后再执行”的规则。
-- **工具数据链**：原生团队/记忆/审核/模板档案统一用 `ref` 互相引用，新增 `engine_ref` 按需解析摘要或完整记录；`engine_team_send` 可只带 `refs`，`engine_git checkpoint` 可直接引用 artifact，`engine_memory_search` 默认返回紧凑摘要，减少重复正文与 token 消耗。
+- **工具数据链**：原生团队/记忆/审核统一用 `ref` 互相引用，新增 `engine_ref` 按需解析摘要或完整记录；`engine_team_send` 可只带 `refs`，`engine_git checkpoint` 可直接引用 artifact，`engine_memory_search` 默认返回紧凑摘要，减少重复正文与 token 消耗。
 
 ## 能力矩阵
 
@@ -58,21 +58,20 @@
 | 小队分工与互通 | 原生 `engine_team_create/send/inbox/artifact/status` + DSH 核心 `subagent` | 成员通过定向消息或 `to:"*"` 广播互通；消息与产物可携带 `refs` 引用共享数据；产物登记 SHA-256 并返回 `artifact:<teamId>/<name>`；不调用外部 `dag_*` |
 | 跨对话记忆 | 原生 `engine_memory_write/search/read` | 同一工作区 `.dsh-engine-mode/memory/`；按标题/正文/标签检索，默认返回紧凑 `ref`/摘要，`detail:"full"` 取详细片段；可带 `refs` 关联小队产物/审核/模板；记忆须回查当前文件与 Git |
 | 本地 Git | 原生 `engine_git` | `status` / `diff` / `log` / `init` / `checkpoint`；`checkpoint` 接受 `files` 和/或 `refs`（解析 `artifact:<teamId>/<name>`，无需重复路径）；`init`、`checkpoint` 必须 `approve:true`；不暴露 push/reset/rebase |
-| 工具数据链 | 原生 `engine_ref` + 各工具 `refs` | ref 形式：`memory:<id>`、`artifact:<teamId>/<name>`、`team:<teamId>`、`review:<taskId>`、`profile:<format\|style>:<id>`；默认 `detail:"summary"` 只返回紧凑元数据，`detail:"full"` 按需取完整内容 |
+| 工具数据链 | 原生 `engine_ref` + 各工具 `refs` | ref 形式：`memory:<id>`、`artifact:<teamId>/<name>`、`team:<teamId>`、`review:<taskId>`；默认 `detail:"summary"` 只返回紧凑元数据，`detail:"full"` 按需取完整内容 |
 
 ### 写作模块
 
 | 能力 | 入口 | 说明 |
 |---|---|---|
 | 科研写作流水线 | `runtime/research` 内嵌 75 个技能 | 选题、检索、精读、综述、中英文论文、引用格式、投稿、审稿回复；总路由为 `research-writing-overview`，清单见 `runtime/research/README.md` |
-| 论文格式模板 | `document-format-studio` 技能 + `scripts/docx_profile.py` + `scripts/pdf_profile.py` | DOCX：`learn` 蒸馏 OOXML 样式与节设置，`update` 修改字段，`audit` 审计候选；PDF：`learn` 提取近似版面布局（页面尺寸、文本边距、字体字号与行数），生成参考用 PDF 布局档案；控制台上传时可勾选“使用模型增强蒸馏”，由当前默认 DSH 模型生成结构化格式指南并写入 `modelDistillation`。真实 Word 修改用 Office 工具并渲染复核 |
-| 写作风格 | `writing-style-studio` 技能 + `scripts/style_profile.py` | `learn` 从授权样文（TXT / MD / DOCX / PDF，PDF 仅提取可读文本）提取句长、段落节奏、衔接、人称等可解释指标；`audit` 对比草案；控制台“使用模型增强蒸馏”可将指标与样文片段发给默认模型生成结构化风格指南（`modelDistillation`）。不伪造 AI 检测分数，不承诺降低/绕过 AI 检测 |
+| 论文模板套用 | `document-format-studio` 技能 + 控制台「模板文件夹」 | 在控制台指定模板文件夹；写作/排版时从该文件夹自动匹配最合适的模板（`.docx` / `.dotx` / `.doc` / `.pdf` 等），复制副本后套用，不修改模板原文件；存在多个候选无法确定时先询问操作者。真实 Word 修改使用 Office 工具并渲染复核 |
 
 ### 审核模块
 
 | 能力 | 入口 | 说明 |
 |---|---|---|
-| 按任务开启的循环审核 | `engineering-review` 技能 + `scripts/review_gate.py` | 默认关闭；每项任务独立开启（`enable / status / disable / submit / result / check`），状态 `pending / in_review / needs_revision / approved / disabled`；控制台基础配置提供「循环审核」总开关，开启后提示词要求新建工程模式会话在交付前执行该循环，具体门禁仍以任务级 `check` 为准 |
+| 按任务开启的循环审核 | `engineering-review` 技能 + `scripts/review_gate.js` | 默认关闭；每项任务独立开启（`enable / status / disable / submit / result / check`），状态 `pending / in_review / needs_revision / approved / disabled`；控制台基础配置提供「循环审核」总开关，开启后提示词要求新建工程模式会话在交付前执行该循环，具体门禁仍以任务级 `check` 为准 |
 | 预设身份审查 | 任务书合规、学术审稿、机械制图、CAE、数据引用等身份；可配合核心 `subagent` 与原生团队独立审查 | 按阻断/重要/建议分级，给出位置、依据、修改意见与复核证据 |
 | 哈希门禁 | `.dsh-engine-mode/review/<taskId>.json` | 每轮绑定任务书与交付物 SHA-256；`check` 仅在任务已开启、状态为 `approved`、任务书未变、交付物路径集合一致且每个哈希匹配时退出 0 |
 
@@ -187,20 +186,13 @@
 - 循环：候选提交 → 按任务书逐项审查 → 记录问题 → 修改 → 新候选复审 → `check` 门禁。
 - 最终 `check` 返回 0 才表示当前文件与批准候选一致。
 
-### 6. 格式模板与写作风格
+### 6. 论文模板文件夹与自动套用
 
-```powershell
-python skills/document-format-studio/scripts/docx_profile.py learn template.docx --output format-profile.json
-python skills/document-format-studio/scripts/docx_profile.py update format-profile.json --set 'sections.0.margins.left=1440'
-python skills/document-format-studio/scripts/docx_profile.py audit paper.docx --profile format-profile.json
+在工程模式控制台「模板文件夹」页签指定一个存放论文模板的**绝对路径**文件夹。工程模式会话在撰写或排版论文时，会从该文件夹自动匹配最合适的模板，**复制副本后再套用**，不修改模板文件夹中的原文件；多个候选无法确定时先询问操作者。
 
-python skills/writing-style-studio/scripts/style_profile.py learn sample.docx --output style-profile.json
-python skills/writing-style-studio/scripts/style_profile.py audit draft.txt --profile style-profile.json
-```
-
-- 格式脚本学习 OOXML 样式与节设置；真实 Word 修改使用 Office 工具并渲染复核。
-- 风格分析是近似、可解释的辅助比较；不承诺降低或绕过 AI 检测。
-- 脚本仅使用 Python 标准库；CLI 退出码 0 成功、1 业务不通过、2 输入/运行错误。
+- 支持 `.docx` / `.dotx` / `.doc` / `.dotm` / `.pdf` 等模板文件；`.doc` / `.dotm` / `.dotx` 需先另存为 `.docx` 副本再编辑。
+- 套用与填充使用内置 Office 工具，保存后用 `office_render` 渲染复核；模板文件夹中的原文件始终只读。
+- 控制台只扫描并只读展示模板清单，不复制、不修改模板文件。
 
 ### 7. 科研写作
 
@@ -208,17 +200,14 @@ python skills/writing-style-studio/scripts/style_profile.py audit draft.txt --pr
 
 ## 工程模式控制台（侧边栏）
 
-v2.2.0 起，插件自带 Web 客户端；v2.3.0 起支持模型增强蒸馏。左侧边栏出现「工程模式」入口，点击后在主内容区打开控制台页面（右上角“返回会话”可回到聊天）。控制台包含三个页签：
+插件自带 Web 客户端：左侧边栏出现「工程模式」入口，点击后在主内容区打开控制台页面（右上角“返回会话”可回到聊天）。控制台包含两个页签：
 
-- **基础配置**：开关「操作者意图优先规则」与「循环审核」、编辑「自定义工程指引」、选择默认论文格式模板与默认写作风格模板；点击“保存配置”写入本机 `<DSH_HOME>/engine-mode/config.json`（未设置 `DSH_HOME` 时为 `~/.dsh/engine-mode/config.json`）。
-- **论文格式模板**：上传 `.docx` 或 `.pdf` 模板（不超过 20 MB）；可勾选“使用模型增强蒸馏”。DOCX 由内置 `docx_profile.py learn` 蒸馏为 OOXML 格式档案；PDF 由 `pdf_profile.py learn` 提取页面尺寸、文本边距（PyMuPDF 引擎）、字体字号与行数，生成近似的 PDF 版面布局参考档案（PDF 不含 OOXML 样式 ID，精确 DOCX 样式审计仍应使用原始 DOCX 模板）。可在列表中设为默认或删除。
-- **写作风格模板**：上传 `.txt` / `.md` / `.docx` / `.pdf` 样文（不超过 20 MB，至少 3 个句子），由内置 `style_profile.py learn` 提取可解释的风格指标；PDF 仅提取可读文本，扫描版 PDF 不支持；可勾选“使用模型增强蒸馏”。可在列表中设为默认或删除。
+- **基础配置**：开关「操作者意图优先规则」与「循环审核」、编辑「自定义工程指引」；点击“保存配置”写入本机 `<DSH_HOME>/engine-mode/config.json`（未设置 `DSH_HOME` 时为 `~/.dsh/engine-mode/config.json`）。
+- **模板文件夹**：填写论文模板文件夹的绝对路径并保存；保存时校验目录是否存在，并只读扫描其中的 `.docx / .dotx / .doc / .dotm / .pdf` 模板文件，列出清单供核对。
 
-**模型增强蒸馏**：每个上传表单都有“使用模型增强蒸馏”复选框（默认关闭，仅在勾选时产生模型调用与 token 消耗）。启用后，`lib/console.mjs` 读取当前默认模型（`agentDefaultModel.currentSelection()` 的 provider/model/reasoningEffort），通过 `ctx.llm.stream` 发送提炼后的版面数据（≤16000 字符）或风格指标+样文片段（样文经 `style_profile.py extract` 截取≤8000 字符，总输入≤16000 字符），要求模型只返回 JSON 补充指南，写入档案的 `modelDistillation` 字段；列表显示“模型增强”徽标。当前无可用默认模型或调用/解析失败时返回明确错误，不会标记成功。模型调用仅发送所选模板的版面数据或样文片段到 DSH 当前配置的模型路由。
+配置对之后新建（或重启后）的工程模式会话生效：`lib/native.mjs` 在挂载时读取配置，按需把意图规则、循环审核要求、自定义指引，以及论文模板文件夹路径与当前可用模板清单注入系统提示词。模板文件夹由操作者维护、只读引用，插件不会写入或修改其中的文件。
 
-配置对之后新建（或重启后）的工程模式会话生效：`lib/native.mjs` 在挂载时读取上述配置与默认模板路径，按需把意图规则、循环审核要求、自定义指引和默认档案提示注入系统提示词。模板源文件、蒸馏档案与目录清单位于 `<DSH_HOME>/engine-mode/` 下（`formats/`、`styles/`）；本地规则蒸馏只在本机处理，不调用外部模型；勾选“使用模型增强蒸馏”时会把上述提炼片段发送给当前 DSH 默认模型路由。蒸馏需要本机 Python（可用环境变量 `DSH_ENGINE_PYTHON` 指定解释器）；PDF 支持需要该 Python 安装 PyMuPDF（`pymupdf`）或 `pypdf`。
-
-控制台 Host API 由 `engine-mode-console` 插件行（`lib/console.mjs`）注册在 `/engine-mode-console/api/*`，沿用 DSH Web 的同源认证，详见 [`docs/PROTOCOL.md`](./docs/PROTOCOL.md)。
+控制台 Host API 由 `engine-mode-console` 插件行（`lib/console.mjs`）注册在 `/engine-mode-console/api/*`（`/state`、`/config`），沿用 DSH Web 的同源认证，详见 [`docs/PROTOCOL.md`](./docs/PROTOCOL.md)。
 
 ## 仓库结构
 
@@ -228,23 +217,31 @@ dsh-engine-mode/
 ├── client.js                 # Web 客户端：左侧边栏入口 + 控制台页面
 ├── lib/
 │   ├── native.mjs            # 原生实现：engine_team_* / engine_memory_* / engine_git；读取客制化配置
-│   ├── console.mjs           # 控制台 Host API：配置保存、模板上传/蒸馏/删除
-│   └── customization.mjs     # 本机 engine-mode 配置、模板目录与档案读取
+│   ├── console.mjs           # 控制台 Host API：配置保存、模板文件夹扫描
+│   └── customization.mjs     # 本机 engine-mode 配置与模板文件夹扫描
 ├── cordis.patch.yml          # Bundle 补丁：内嵌模块、engine-mode 预设、persona
 ├── locale/                   # 插件中英文元信息（zh.json / en.json）
 ├── docs/                     # CAPABILITIES.md / PROTOCOL.md / DETAIL(.zh).md / preview.svg
-├── skills/                   # 7 个本地技能（路由、团队、记忆、Git、审核、格式、风格）
+├── skills/                   # 6 个本地技能（路由、团队、记忆、Git、审核、模板套用）
 ├── runtime/
 │   ├── modules/              # 5 个内嵌运行时：sw-cad / catia / cae / office / zotero
 │   └── research/             # research-writing-preset 1.3.3 及 75 个技能
-├── test/                     # 清单、原生与 Python 单元测试
+├── test/                     # 清单、原生与 Node 单元测试
 ├── THIRD_PARTY_NOTICES.md    # 第三方运行时归属清单
 ├── package.json
 └── LICENSE
 ```
 
-`skills/` 列表：`engineering-mode`、`engineering-teams`、`workspace-memory`、`git-delivery`、`engineering-review`、`document-format-studio`、`writing-style-studio`。
+`skills/` 列表：`engineering-mode`、`engineering-teams`、`workspace-memory`、`git-delivery`、`engineering-review`、`document-format-studio`。
 
+## 实现语言
+
+- 插件自身逻辑统一为 **JavaScript（Node.js ESM）**：`index.js`、`client.js`、`lib/*`、`runtime/shared/*`、`runtime/modules/*/lib` 的入口与核心，以及本地技能脚本（如 `engineering-review/scripts/review_gate.js`）均为 Node ESM，无需额外构建即可运行。
+- 以下为**平台强制或随包分发的第三方运行时**，保留原语言以保证兼容与再开发性，不属于插件自身逻辑：
+  - Abaqus 内核桥 `runtime/modules/cae/bridge/cae_bridge_plugin.py`（必须在 Abaqus 的 Python 内核中运行）。
+  - Office COM 帮助器 `runtime/modules/office/helper/OfficeHelper.cs` 与 `office-core.js`（tsdown 生成物；C# 由系统 csc 编译）。
+  - 随包 `runtime/research` 的 75 个科研写作技能（Python，独立数据集，按上游维护）。
+- 结论：插件“自身代码”为单一语言 JavaScript；外部/平台运行时保留 Python/C# 仅为运行所需适配。
 ## 代码来源与归属
 
 > 本节说明仓库里**哪些代码是本仓库原创、哪些来自第三方**。完整许可与声明见 [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)、各模块的 `ENGINE-PROVENANCE.json` 以及随代码保留的 `LICENSE` / `NOTICE` 文件。
@@ -257,7 +254,7 @@ dsh-engine-mode/
 |---|---|
 | `index.js`、`lib/native.mjs` | DSH Host 扩展：注入操作者意图优先规则；实现 `engine_team_*`、`engine_memory_*`、`engine_git` 原生工具 |
 | `cordis.patch.yml` | Bundle 组合补丁：禁用旧外部插件行、加载内嵌模块、声明 `engine-mode` 预设与工程模式 persona |
-| `skills/`（7 个） | 工程路由、原生团队、工作区记忆、Git 交付、审核门禁、格式模板、写作风格等技能及其脚本（Python 标准库） |
+| `skills/`（6 个） | 工程路由、原生团队、工作区记忆、Git 交付、审核门禁、论文模板套用等技能 |
 | `locale/`、`docs/`、`icon.svg`、`test/`、`package.json`、`README.md`、`THIRD_PARTY_NOTICES.md` | 元信息、文档、测试与发行清单 |
 
 说明：操作者意图拦截、小队信箱、工作区记忆与本地 Git 是对相应能力目标的**独立原生实现**。本包**不包含、不加载** `dsh-agent-teams`、`@vectorize-io/hindsight-coding-agents`（Hindsight）或 `dsh-purge-community` 的代码；团队分工调用 DSH 宿主自带的 `subagent` 工具，不使用外部 `dag_*` 工具。
@@ -295,8 +292,8 @@ dsh-engine-mode/
 
 ## 数据、权限与安全边界
 
-- 小队（`.dsh-engine-mode/teams/`）、记忆（`.dsh-engine-mode/memory/`）、审核（`.dsh-engine-mode/review/`）、格式与风格档案均保存在当前工作区本地，不向其他工作区自动同步。
-- 模型仍按 DSH 当前模型路由处理你让它读取的内容；控制台勾选“使用模型增强蒸馏”时，模板版面摘要或风格样文片段会发送给当前默认模型。
+- 小队（`.dsh-engine-mode/teams/`）、记忆（`.dsh-engine-mode/memory/`）、审核（`.dsh-engine-mode/review/`）均保存在当前工作区本地，不向其他工作区自动同步；论文模板文件夹由操作者指定、只读引用。
+- 模型仍按 DSH 当前模型路由处理你让它读取的内容；插件只读取模板文件夹的清单，不会上传或外发模板文件。
 - 不保存密码、API Key 或凭据。
 - 意图规则与审核门禁不绕过 DSH 权限、审批、沙箱或工具安全机制。
 - Zotero 写入默认关闭；删除、覆盖、Git 提交/初始化等关键动作必须获得操作者明确确认。
@@ -316,20 +313,21 @@ npm test
 |---|---|---|
 | `test:manifest` | `node --test test/manifest.test.mjs` | 发行清单自包含、语言元信息、内嵌模块与技能存在性、补丁引用 |
 | `test:native` | `node --test test/native.test.mjs` | 原生小队、产物哈希、记忆、Git 批准拦截等 |
-| `test:console` | `node --test test/console.test.mjs` | 控制台 Host API（配置保存、格式/风格蒸馏、删除、隔离与权限）与客户端边栏/主页面注册 |
-| `test:unit` | `python -m unittest discover -s test -p "test_*.py"` | DOCX 格式学习与审计、风格分析、审核门禁 |
+| `test:console` | `node --test test/console.test.mjs` | 控制台 Host API（配置保存、模板文件夹扫描与校验、隔离与权限）与客户端边栏/主页面注册 |
+| `test:review` | `node --test test/review-gate.test.js` | 审核门禁（Node review_gate） |
 
 更多实现细节（工具参数/返回结构、存储格式、外部接口协议、兼容与迁移、退出码约定）见 [`docs/PROTOCOL.md`](./docs/PROTOCOL.md)；能力矩阵与外部前置条件见 [`docs/CAPABILITIES.md`](./docs/CAPABILITIES.md)。
 
-### 兼容性说明（v1.x → v2.3.0）
+### 兼容性说明（v1.x → v2.4.0）
 
 - 移除对其他 DSH 插件的运行时依赖；原 `@local/dsh-preset-research-writing`、`dsh-sw-cad`、Hindsight 依赖改为 `runtime/` 内嵌资源。
 - Agent Teams 的 `dag_*` 与 Hindsight 工具由原生 `engine_team_*` / `engine_memory_*` 取代。
 - 原有五个外部 CAD/CAE/Office/Zotero 插件行会被本包禁用，功能由内置模块提供。
-- 已有工作区 `.dsh-engine-mode/` 下的 review、格式与风格 JSON 无需迁移。
+- 已有工作区 `.dsh-engine-mode/` 下的 review JSON 无需迁移；旧 `engine-mode/formats|styles` 蒸馏档案不再使用，可自行清理。
 - v2.1.0：新增侧边栏控制台与 Web 客户端（`client.js`）、Host API（`lib/console.mjs`）；原有原生工具与工作区存储保持不变。
 - v2.2.0：模板上传支持 `.pdf`（新增 `pdf_profile.py`，并让 `style_profile.py` 支持 PDF 文本抽取）；基础配置新增「循环审核」开关（`reviewLoop`，默认 `false`）。
 - v2.3.0：新增模型增强蒸馏（`useModel`，调用默认 DSH 模型生成 `modelDistillation`）；人设预置注入“任何潜在分歧/歧义必须先提问并等待回复”；新增 `engine_ref` 数据链与各工具 `refs`（team_send 可仅带 refs、artifact/memory 可带 refs、git checkpoint 可引用 artifact、memory_search 默认紧凑摘要）。
+- v2.4.0：移除模板蒸馏与文风蒸馏（`docx_profile.py` / `pdf_profile.py` / `style_profile.py`、`/learn/*`、`/delete`、`modelDistillation`、`formats/`、`styles/`、`profile:` ref）；新增「模板文件夹」配置（`templateFolder`）与 `/state`+`/config` 接口，会话自动匹配并复制副本套用模板、不修改模板原文件。
 
 ## 许可证与致谢
 

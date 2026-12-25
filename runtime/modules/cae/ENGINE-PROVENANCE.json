@@ -1,7 +1,7 @@
 {
-  "name": "dsh-cae-agent",
+  "name": "dsh-engine-mode-cae",
   "version": "0.2.3",
   "license": "MIT",
   "repository": null,
-  "note": "Vendored runtime component of dsh-engine-mode; no external DSH plugin installation is used at runtime."
+  "note": "dsh-engine-mode native module (batch reimplementation): engine-mode facade entry over its own core. Core derived from dsh-cae-agent (MIT); attribution retained in THIRD_PARTY_NOTICES. No external DSH plugin is referenced or required at runtime."
 }

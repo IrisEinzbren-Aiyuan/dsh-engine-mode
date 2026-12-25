@@ -1,62 +1,49 @@
-// dsh-catia-mcp plugin entry point.
+// dsh-engine-mode · CATIA V5 原生模块
 //
-// Same shape as dsh-sw-cad (the proven profile plugin that registers the
-// autocad/solidworks MCP rows): load the *host's* own @deepseek-ai/dsh-mcp-client
-// (it lives inside app.asar, so a bare import from here cannot see it), then
-// register one MCP client row pointing at the local catia-v5-mcp-server venv.
-//
-// The server itself is pure Python + pywin32: `python -m catia_mcp` speaks MCP
-// over stdio and exposes 111 tools. It starts fine on a machine with no CATIA
-// installed; only catia_connect/diagnose then report the missing session, so
-// failOnStartupError stays false — a missing CATIA must not kill dsh startup.
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
+// 由 cordis.patch.yml 以 ./runtime/modules/catia/lib/index.js 直接加载，不依赖任何外部 DSH 插件。
+// 复用引擎级共享的宿主 MCP 客户端解析器（runtime/shared/host-mcp.mjs），
+// 把一个指向本机 catia-v5-mcp-server venv 的 MCP server 行注册到宿主（serverName = catia）。
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { loadMcpClient } from '../../../shared/host-mcp.mjs'
 
-import { loadMcpClient } from "./mcp-client.mjs";
+const McpClient = await loadMcpClient()
 
-const McpClient = await loadMcpClient();
+export const name = 'dsh-engine-mode-catia'
+export const inject = McpClient.inject
 
-export const name = "dsh-catia-mcp";
-// Wait for the same services the MCP client needs.
-export const inject = McpClient.inject;
+const LOG = '[engine-mode:catia]'
+// catia-v5-mcp-server 的可编辑安装位置（repo 检出 + pip install -e）。
+const SERVER_REPO = path.join(os.homedir(), '.dsh', 'catia-v5-mcp-server')
+const SERVER_PYTHON = path.join(SERVER_REPO, '.venv', 'Scripts', 'python.exe')
+// 命名常量，避免魔法数字散落。
+const TOOL_CALL_TIMEOUT_MS = 180000
+const RECONNECT = Object.freeze({ enabled: true, initialDelayMs: 500, maxDelayMs: 30000, maxAttempts: 10 })
 
-const LOG_PREFIX = "[dsh-catia-mcp]";
-
-// Where the upstream server was installed: repo checkout + editable pip install.
-const REPO = path.join(os.homedir(), ".dsh", "catia-v5-mcp-server");
-const PYTHON = path.join(REPO, ".venv", "Scripts", "python.exe");
-
-function say(message) {
-  console.log(`${LOG_PREFIX} ${message}`);
-}
-
-function catiaConfig() {
-  if (!fs.existsSync(PYTHON)) {
+function serverConfig() {
+  if (!fs.existsSync(SERVER_PYTHON)) {
     throw new Error(
-      `${LOG_PREFIX} the catia-v5-mcp-server venv is missing (${PYTHON}).\n` +
-        `Reinstall it with:\n` +
-        `  python -m venv "${REPO}\\.venv" && "${REPO}\\.venv\\Scripts\\python.exe" -m pip install -e "${REPO}"`,
-    );
+      LOG + ' 缺少 catia-v5-mcp-server 的 venv（' + SERVER_PYTHON + '）。\n' +
+        '重建：\n  python -m venv "' + SERVER_REPO + '\\.venv"\n' +
+        '  "' + SERVER_PYTHON + '" -m pip install -e "' + SERVER_REPO + '"',
+    )
   }
   return {
-    serverName: "catia",
-    transport: "stdio",
-    command: PYTHON,
-    args: ["-m", "catia_mcp"],
-    env: {
-      PYTHONUNBUFFERED: "1",
-      PYTHONIOENCODING: "utf-8",
-      // No CATIA on this machine is a normal state, not a startup failure.
-    },
-    toolCallTimeoutMs: 180000,
+    serverName: 'catia',
+    transport: 'stdio',
+    command: SERVER_PYTHON,
+    args: ['-m', 'catia_mcp'],
+    env: { PYTHONUNBUFFERED: '1', PYTHONIOENCODING: 'utf-8' },
+    toolCallTimeoutMs: TOOL_CALL_TIMEOUT_MS,
+    // 本机未安装 CATIA 属正常状态，不得阻断 dsh 启动。
     failOnStartupError: false,
-    reconnect: { enabled: true, initialDelayMs: 500, maxDelayMs: 30000, maxAttempts: 10 },
-  };
+    reconnect: { ...RECONNECT },
+  }
 }
 
 export function apply(ctx) {
-  const config = catiaConfig();
-  ctx.plugin(McpClient, config);
-  say(`registered catia (${config.command} ${config.args.join(" ")})`);
+  const config = serverConfig()
+  ctx.plugin(McpClient, config)
+  console.log(LOG + ' registered catia (' + config.command + ' ' + config.args.join(' ') + ')')
 }

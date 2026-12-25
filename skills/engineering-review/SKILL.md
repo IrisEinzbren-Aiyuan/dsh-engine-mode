@@ -25,13 +25,13 @@ description: Operator-controlled per-task review loops against a task specificat
 默认状态目录为当前工作区 `.dsh-engine-mode/review`。脚本路径以本技能实际安装目录为准：
 
 ```powershell
-python scripts/review_gate.py enable --task task-01 --spec path/to/spec.md --roles task-compliance,academic
-python scripts/review_gate.py status --task task-01
-python scripts/review_gate.py submit --task task-01 --artifact deliverables/paper.docx
-python scripts/review_gate.py result --task task-01 --verdict fail --report reviews/round-1.md
-python scripts/review_gate.py result --task task-01 --verdict pass --report reviews/round-2.md
-python scripts/review_gate.py check --task task-01 --artifact deliverables/paper.docx
-python scripts/review_gate.py disable --task task-01
+node scripts/review_gate.js enable --task task-01 --spec path/to/spec.md --roles task-compliance,academic
+node scripts/review_gate.js status --task task-01
+node scripts/review_gate.js submit --task task-01 --artifact deliverables/paper.docx
+node scripts/review_gate.js result --task task-01 --verdict fail --report reviews/round-1.md
+node scripts/review_gate.js result --task task-01 --verdict pass --report reviews/round-2.md
+node scripts/review_gate.js check --task task-01 --artifact deliverables/paper.docx
+node scripts/review_gate.js disable --task task-01
 ```
 
 `check` 返回 0 才表示该任务的当前交付物通过门禁；未启用、未批准、哈希不符、任务书变化或输入错误均不能视为通过。脚本管理状态和证据，不替代模型/专家审查。

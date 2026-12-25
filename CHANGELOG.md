@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.5.0
+
+- 统一插件自身实现语言为 **JavaScript（Node.js ESM）**：将本地审核门禁 `review_gate.py` 移植为 Node 的 `review_gate.js`（新增测试 `test/review-gate.test.js`），移除 Python 版本；其余平台/第三方运行时（Abaqus 内核 Python 桥、Office C# COM helper、research 75 技能 Python）保留原语言并在 README「实现语言」说明。
+- 重构（延续异味审查）：合并重复的宿主 MCP 解析器到 `runtime/shared/host-mcp.mjs`；删除 79 个生成 `.d.ts`；精简 5 个模块 `package.json`；抽取 Zotero `note-html` / `request-guard` 子模块并新增单测（含真实本地 API 冒烟）；`semantic()` 改参数对象；catia 常量命名；清理死文件/备份/空文件。
+- 测试：manifest 9 / native 5 / console 3 / zotero 11 / review 5 全绿。
+
+## 2.4.0
+
+- Replace template "distillation" with a **template-folder** workflow: the sidebar console now lets the operator specify a **paper template folder** (absolute path) and scans its `.docx / .dotx / .doc / .dotm / .pdf` files. On session mount `lib/native.mjs` injects the folder path, the detected template list, and rules to auto-match the best template, copy it to the deliverable location, apply it, and never modify the original template files (ask the operator when several templates fit). New config field `templateFolder`; console routes are now `/state` and `/config`.
+- Remove template distillation (`document-format-studio` `docx_profile.py` / `pdf_profile.py` `learn`) and writing-style distillation (`writing-style-studio` `style_profile.py`): drop the upload/distill/delete APIs, the `/learn/*` and `/delete` routes, model-enhanced distillation (`modelDistillation` / `useModel`), the `formats/` and `styles/` stores, `defaultFormatProfileId` / `defaultStyleProfileId`, and the `profile:` ref kind. `document-format-studio` is repurposed to template selection/application guidance; `writing-style-studio` is removed.
+- Update console/native/manifest tests, locale descriptions and docs; bump version to 2.4.0.
+
 ## 2.3.0
 
 - Add model-enhanced distillation: console upload forms gain a 「使用模型增强蒸馏」 checkbox (`useModel`). The host reads the current default model (`agentDefaultModel.currentSelection()`) and calls `ctx.llm.stream` to produce strict JSON guides stored in profile `modelDistillation` (format: overview/typographyRules/layoutRules/structureRules/warnings; style: tone/sentencePatterns/paragraphStructure/diction/rhetoricalMoves/writingChecklist/caveats). Catalog entries record `modelEnhanced` and `model`; model failures are explicit errors. Local rule distillation remains the default and costs no model tokens.

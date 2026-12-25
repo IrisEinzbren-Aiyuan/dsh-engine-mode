@@ -1,53 +1,23 @@
 ---
 name: document-format-studio
-description: Learn, distill, edit, and audit DOCX paper-format templates, and extract approximate layout profiles from PDF templates. Use for school or journal templates, page margins, Word styles, fonts, spacing, indentation, and format compliance.
+description: Select and apply a paper-format template from the operator's configured template folder. Use for school or journal templates: match the most suitable template file, copy it to the deliverable location, and apply/fill it with Office tools without modifying the original template files.
 ---
 
 # Document format studio
 
-把参考 DOCX 转成可审查、可修改、可复用的 JSON 格式档案。DOCX 脚本只使用 Python 标准库，直接解析 OOXML；PDF 参考文件由 `scripts/pdf_profile.py` 提取近似的页面与字体布局（需要 Python 安装 `pymupdf` 或 `pypdf`）。真实 Word 排版修改优先通过 Office 插件完成。
+从操作者指定的**模板文件夹**中选用论文模板并套用。本技能**不做任何“蒸馏/解析成 JSON 档案”的处理**，只负责“匹配 → 复制副本 → 套用/填充 → 渲染复核”。
+
+## 权威来源
+- 操作者明确指定的模板 > 学校/期刊文件 > 通用默认。不要让默认值覆盖操作者指定的模板。
+- 模板文件夹的位置由工程模式控制台配置，并会出现在会话系统提示词中；需要最新清单时，可用文件工具重新列出该目录。
 
 ## 工作流
-
-1. **明确权威来源**：操作者指定模板 > 学校/期刊文件 > 已确认的历史档案 > 通用默认。不要让通用默认覆盖模板。
-2. **学习/蒸馏**：对参考文件执行 `learn`，保存到工作区，例如 `.dsh-engine-mode/profiles/journal-format.json`。
-3. **修改档案**：操作者要调整模板时，用一次或多次 `update --set` 修改明确字段；JSON 值可写数字、对象或带引号字符串。
-4. **应用**：目标 DOCX 已打开或需要可靠 Word 排版时，用 `office_read` / `office_help` / `office_edit` 的 `style_format`、`page_setup` 等操作落实档案。修改前备份，只改授权范围。
-5. **审计与视觉复核**：对保存后的 DOCX 执行 `audit`。脚本审计 OOXML 样式和节设置；再用 `office_render` 检查分页、表格、图题、目录和实际视觉效果。两者不可互相替代。
-
-在本技能目录下运行（也可使用脚本绝对路径）：
-
-```powershell
-python scripts/docx_profile.py learn reference.docx --output format-profile.json
-python scripts/docx_profile.py update format-profile.json --set 'sections.0.margins.left=1440' --set 'styles.Normal.rPr.sz=24'
-python scripts/docx_profile.py audit candidate.docx --profile format-profile.json --output format-audit.json
-```
-
-`audit` 退出码：0 表示所覆盖字段一致，1 表示存在差异，2 表示输入或解析错误。通过仅代表脚本覆盖的 OOXML 字段通过，不代表内容、分页或学校全部要求合格。
-
-## PDF 参考模板
-
-当操作者只提供 `.pdf` 模板时，用 `scripts/pdf_profile.py learn` 生成 `kind: "pdf-layout"` 的近似布局档案：
-
-```powershell
-python scripts/pdf_profile.py learn reference.pdf --name school-template --output format-profile.pdf.json
-```
-
-- PDF 没有 OOXML 样式 ID：档案只记录逐页页面尺寸、文本块最小外接边距、字体/字号/粗斜体聚合与文本行数，用于大致对齐版式，不能替代 `docx_profile.py audit` 的逐字段审计。
-- `docx_profile.py update/audit` 面向 DOCX OOXML 档案；不要把 PDF 布局档案当作 OOXML 档案去审计 DOCX 候选。
-- 扫描版 PDF 没有可提取文本时会报错；请改用可复制文本的 PDF 或原始 DOCX。
-
-## 档案内容
-
-- `docDefaults`：文档默认段落与字符属性。
-- `styles`：样式 ID、类型、名称、继承关系、对齐、间距、缩进、字体、字号、粗斜体和颜色。
-- `sections`：页面宽高、方向和页边距，单位为 OOXML twips。
-- `styleUsage`：参考文档中的样式使用计数，仅用于分析，不作为审计硬约束。
-
-常见字号换算：`w:sz` 是半磅，24 = 12 pt，21 = 10.5 pt。页面与页边距单位是 twips，1440 = 1 英寸。
+1. **匹配**：浏览模板文件夹中的文档模板（`.docx` / `.dotx` / `.doc` / `.dotm` / `.pdf` 等），依据学校/期刊、论文类型、题目与格式要求，选出最合适的一个。若存在多个可能合适的模板且无法确定，先询问操作者。
+2. **复制副本**：把选中的模板复制到交付目录并重命名（例如 `论文正文.docx`），**只编辑副本**。严禁修改或覆盖模板文件夹中的原文件；`.dotx` / `.doc` / `.dotm` 需要先另存为普通 `.docx` 副本再编辑。
+3. **套用与写作**：在副本上用内置 Office 工具（`office_open` / `office_read` / `office_help` / `office_edit`，含 `style_format`、`page_setup` 等操作）套用样式、页边距、页眉页脚、编号与目录，并按模板结构填入正文。修改原稿前如需变更先备份。
+4. **渲染复核**：保存后用 `office_render` 检查分页、页边距、表格、图题、目录与实际视觉效果。
 
 ## 限制
-
-- 不处理 `.doc`、`.docm` 或加密 DOCX；先让操作者转换为普通 `.docx`。
-- 不虚构无法从 OOXML 读取的排版规则。学校要求还包含封面、页眉、目录、图表、参考文献等时，逐项建立验收清单。
-- 档案只存来源路径、哈希和格式数据，不复制正文。
+- 不处理加密文档；`.doc` / `.docm` / `.dotm` / `.dotx` 先转换为普通 `.docx` 副本再编辑。
+- 不虚构无法从模板读取的排版规则。学校要求还包含封面、页眉、目录、图表、参考文献等时，逐项建立验收清单。
+- 模板文件夹中的原始模板是**只读来源**，本技能绝不写回或修改它们。
