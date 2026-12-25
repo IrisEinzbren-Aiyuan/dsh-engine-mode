@@ -27,6 +27,7 @@
 | Office | Word/Excel/PowerPoint 读取、编辑、样式、图表、公式、引用、渲染、保存 | 内置 `office` COM 工具 | `office_render` 视觉检查、保存回读 |
 | 科研写作 | 选题、检索、精读、综述、中英文论文、引用格式、投稿、审稿回复 | 内置 75 个 research-writing 技能 | 可溯源引用、证据表、格式审计 |
 | 小队协作 | 复杂任务分角色、并行子代理、成员信箱、广播、共享产物；消息/产物可用 `refs` 引用关联数据 | `engine_team_*` + 核心 `subagent` | 消息、成员状态、artifact SHA-256、ref |
+| 小队可视化 | 会话右侧边栏面板，展示成员分工、各自产物与成员间通讯（定向/广播）；建立小队时自动打开 | `client.js` + `/teams`、`/team` 接口（`lib/teams.mjs`） | 实时轮询工作区 `.dsh-engine-mode/teams/` 的分工与消息 |
 | 跨对话记忆 | 在同一工作区保存和检索项目决策、约定、风险、待办；默认返回紧凑 `ref` 摘要，可带 `refs` 关联其他工具数据 | `engine_memory_*` | 记忆记录 ID、ref、更新时间、当前证据复核 |
 | 论文模板套用 | 从操作者指定的模板文件夹中自动匹配最合适的模板，复制副本后套用（不修改模板原文件）；存在多个候选无法确定时先询问 | `document-format-studio` 技能 + 控制台「模板文件夹」 | 匹配的模板、副本套用、Office 渲染复核 |
 | 本地 Git | 状态、差异、日志、初始化、明确授权的检查点；checkpoint 可直接引用 artifact refs | `engine_git` | 命令输出、提交结果 |
@@ -60,6 +61,13 @@
 - 模板文件夹：在控制台填写论文模板文件夹的**绝对路径**并保存；保存时校验目录存在，并只读扫描 `.docx / .dotx / .doc / .dotm / .pdf` 模板文件，`GET /state` 返回 `templates` 清单。写作/排版时会话从该文件夹自动匹配最合适的模板、复制副本后套用，**不修改模板文件夹中的原文件**；控制台本身不复制或改写模板文件。
 - 配置字段：`intentGuard`（操作者意图优先规则）开关、`reviewLoop`（循环审核）开关、`customInstructions`（≤8000 字符）、`templateFolder`（模板文件夹绝对路径，空串表示不使用）；预设挂载时 `lib/native.mjs` 读取并注入工程模式系统提示词（含模板文件夹路径与当前模板清单），对新建或重启后的会话生效。`reviewLoop` 开启时提示词要求在交付前执行 `engineering-review` 循环并以 `review_gate.js check` 返回 0 为通过证据。
 - 预置强制澄清：工程模式人设在 `cordis.patch.yml` 中注入“任何可能存在分歧、歧义、不确定、多解或取舍必须先向使用者提问（优先 `ask_user_question`）并等待明确回复后再继续，不得擅自假设或先行执行受影响操作”的规则。
+
+### 3.2 小队可视化面板（v2.6.0）
+
+- Web 客户端在会话**右侧边栏**注册「小队可视化」标签类型（`engine-teams`）与面板体（`sidebar.right.pane.tab`），以**关系图（SVG 节点连线）**展示小队成员分工与通讯：captain 居中、成员成环、广播为虚线边，边粗细表示通讯次数，悬停高亮相邻关系。
+- **成员当前状态**：`lib/teams.mjs` 的 `buildRoster` 依据消息/产物时间戳派生每位成员状态（活跃 / 待处理 / 空闲 / 未发言 / 已完成）与 `sent`/`received`/`artifactCount`/`lastActiveAt`；节点按状态着色，下方「成员状态」列表显示状态点、收发计数与相对时间。
+- 自动打开：会话头探针挂载即轮询 `GET /teams`，首帧记录已存在小队（不弹旧队），之后发现新 `teamId`（`engine_team_create` 落盘）时自动在右侧边栏打开该小队标签；会话头同时提供「小队(N)」按钮手动打开。
+- 数据接口（只读，沿用 DSH 同源鉴权）：`GET /engine-mode-console/api/teams?sessionId=`、`GET /engine-mode-console/api/team?sessionId=&teamId=`（后者额外返回派生 `roster`、`edges`）；`lib/teams.mjs` 从 `sessionId` 解析当前会话工作区并只读 `.dsh-engine-mode/teams/<teamId>.json`，对数量/长度做上限截断、`teamId` 做校验。数据格式与原生 `engine_team_*` 一致，无需迁移。详见 [PROTOCOL.md §9](PROTOCOL.md)。
 
 ## 4. 典型场景
 

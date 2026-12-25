@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.6.0
+
+- 新增**右侧边栏「小队可视化」面板**：会话右侧边栏注册 `engine-teams` 标签类型与 `sidebar.right.pane.tab` 面板体，以**关系图（SVG 节点连线）**展示小队成员分工与通讯：captain 居中、成员成环、广播为零散虚线边，边粗细表示通讯次数、悬停高亮相邻关系。任务建立小队（`engine_team_create` 落盘）时，会话头探针自动打开该小队标签；会话头同时提供「小队(N)」按钮手动打开。
+- **成员当前状态**：`lib/teams.mjs` 的 `buildRoster` 依据消息/产物时间戳派生每位成员状态（活跃 / 待处理 / 空闲 / 未发言 / 已完成）与收发来源计数、最近活动时间；面板以状态着色节点 + 状态图例 + 成员状态列表（含“几分钟前”）呈现。
+- 新增 Host 只读接口 `GET /engine-mode-console/api/teams` 与 `GET /engine-mode-console/api/team`（`lib/console.mjs` + 新增 `lib/teams.mjs`）：按 `sessionId` 解析当前会话工作区（`ctx.sessions` / `workingDirectory` / `sessionPersistence` 逐级降级 + 客户端 `cwd` 兜底），只读 `.dsh-engine-mode/teams/<teamId>.json`，`/team` 额外返回派生的 `roster` 与 `edges`；对数量/长度做上限截断、`teamId` 做校验；数据格式与原生 `engine_team_*` 一致，无需迁移。
+- `package.json` 的 `dsh.client.inject` 增加 `@deepseek-ai/dsh-client-ui-sidebar-right`；新增 `test/teams.test.mjs`（数据层）与 console/manifest 相关客户端/路由断言；版本提升至 2.6.0。
+
 ## 2.5.0
 
 - 统一插件自身实现语言为 **JavaScript（Node.js ESM）**：将本地审核门禁 `review_gate.py` 移植为 Node 的 `review_gate.js`（新增测试 `test/review-gate.test.js`），移除 Python 版本；其余平台/第三方运行时（Abaqus 内核 Python 桥、Office C# COM helper、research 75 技能 Python）保留原语言并在 README「实现语言」说明。

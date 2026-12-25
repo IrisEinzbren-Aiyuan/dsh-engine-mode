@@ -11,7 +11,7 @@ const json = (path) => JSON.parse(read(path));
 test('manifest is self-contained and localized metadata is valid', () => {
   const manifest = json('package.json');
   assert.equal(manifest.name, 'dsh-engine-mode');
-  assert.equal(manifest.version, '2.5.0');
+  assert.equal(manifest.version, '2.6.0');
   assert.equal(manifest.dependencies, undefined);
   assert.equal(manifest.optionalDependencies, undefined);
   assert.equal(manifest.dsh.bundle.patch, './cordis.patch.yml');
@@ -97,6 +97,22 @@ test('console registers a web client sidebar entry and host API routes', () => {
 test('engine-mode preset supplies the plan-mode section required by current DSH', () => {
   const patch = read('cordis.patch.yml');
   assert.match(patch, /name: '@deepseek-ai\/dsh-plan-mode'\r?\n\s+config:\s*\r?\n\s+section: \|\s*\r?\n\s+\S/);
+});
+
+test('engine-mode ships the right sidebar team visualization', () => {
+  const manifest = json('package.json');
+  assert.ok(manifest.dsh.client.inject.includes('@deepseek-ai/dsh-client-ui-sidebar-right'));
+  const client = read('client.js');
+  assert.match(client, /sidebar\.right\.pane\.tab/);
+  assert.match(client, /sidebarRightTabs/);
+  assert.match(client, /openResource/);
+  assert.match(client, /engine-teams/);
+  assert.match(client, /TeamPanel/);
+  assert.ok(existsSync(join(root, 'lib', 'teams.mjs')));
+  const consoleSource = read('lib/console.mjs');
+  assert.match(consoleSource, /'\/teams'/);
+  assert.match(consoleSource, /'\/team'/);
+  assert.match(read('docs/PROTOCOL.md'), /\/engine-mode-console\/api\/teams/);
 });
 
 test('all local skills have frontmatter and required scripts exist', () => {

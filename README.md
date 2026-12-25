@@ -8,7 +8,7 @@
 |---|---|
 | 插件名 | `dsh-engine-mode` |
 | 预设 | `engine-mode` / 工程模式 |
-| 版本 | 2.5.0 |
+| 版本 | 2.6.0 |
 | 宿主要求 | DSH ≥ 0.2.2-rc.2，Node ≥ 22.19.0 |
 | 平台 | Windows（`win32`） |
 | 许可 | 原创代码 MIT；内嵌第三方组件保留各自许可 |
@@ -16,6 +16,10 @@
 详细文档：[能力说明](./docs/CAPABILITIES.md) · [协议参考](./docs/PROTOCOL.md) · [第三方归属](./THIRD_PARTY_NOTICES.md)
 
 ![工程模式工作流示意](./docs/preview.svg)
+
+## 版本亮点（v2.6.0）
+
+- 新增**右侧边栏「小队可视化」面板**：会话右侧边栏以**关系图（SVG 节点连线）**展示小队分工与成员间通讯——captain 居中、成员成环、广播为虚线，边粗细表示通讯次数、悬停高亮相邻关系；同时**逐成员显示当前状态**（活跃 / 待处理 / 空闲 / 未发言 / 已完成）与收发计数、最近活动时间。当任务建立小队（`engine_team_create`）时自动打开；会话头提供「小队」按钮手动打开。Host 侧新增只读接口 `GET /engine-mode-console/api/teams` 与 `/team`（后者返回派生的 `roster`/`edges`），按会话解析工作区并只读 `teams/<teamId>.json`（`lib/teams.mjs`）。
 
 ## 版本亮点（v2.5.0）
 
@@ -62,6 +66,7 @@
 | Zotero 文献库 | 内置 `zotero` 模块 | 本地 Zotero API 与集成 MCP 桥；检索、研究、证据、知识、笔记、注释；默认只读（`writeEnabled=false`），写/改/删/导入需明确确认 |
 | Office | 内置 `office` 模块（`office_open/status/read/edit/render/save/close/help`） | Word / Excel / PowerPoint（Microsoft Office 或 WPS）COM 自动化；本地 `OfficeHelper.cs` 首次编译约 1 秒并缓存；保存前先 `office_render` 复核 |
 | 小队分工与互通 | 原生 `engine_team_create/send/inbox/artifact/status` + DSH 核心 `subagent` | 成员通过定向消息或 `to:"*"` 广播互通；消息与产物可携带 `refs` 引用共享数据；产物登记 SHA-256 并返回 `artifact:<teamId>/<name>`；不调用外部 `dag_*` |
+| 小队可视化 | 会话右侧边栏「小队可视化」面板（`client.js`）+ Host 接口 `/teams`、`/team` | 关系图（SVG 节点连线）+ 成员当前状态（活跃/待处理/空闲/未发言/已完成）；建队时自动打开；实时轮询工作区 `.dsh-engine-mode/teams/` 的分工、状态与通讯 |
 | 跨对话记忆 | 原生 `engine_memory_write/search/read` | 同一工作区 `.dsh-engine-mode/memory/`；按标题/正文/标签检索，默认返回紧凑 `ref`/摘要，`detail:"full"` 取详细片段；可带 `refs` 关联小队产物/审核/模板；记忆须回查当前文件与 Git |
 | 本地 Git | 原生 `engine_git` | `status` / `diff` / `log` / `init` / `checkpoint`；`checkpoint` 接受 `files` 和/或 `refs`（解析 `artifact:<teamId>/<name>`，无需重复路径）；`init`、`checkpoint` 必须 `approve:true`；不暴露 push/reset/rebase |
 | 工具数据链 | 原生 `engine_ref` + 各工具 `refs` | ref 形式：`memory:<id>`、`artifact:<teamId>/<name>`、`team:<teamId>`、`review:<taskId>`；默认 `detail:"summary"` 只返回紧凑元数据，`detail:"full"` 按需取完整内容 |
@@ -223,8 +228,9 @@ dsh-engine-mode/
 ├── client.js                 # Web 客户端：左侧边栏入口 + 控制台页面
 ├── lib/
 │   ├── native.mjs            # 原生实现：engine_team_* / engine_memory_* / engine_git；读取客制化配置
-│   ├── console.mjs           # 控制台 Host API：配置保存、模板文件夹扫描
-│   └── customization.mjs     # 本机 engine-mode 配置与模板文件夹扫描
+│   ├── console.mjs           # 控制台/小队 Host API：配置保存、模板文件夹扫描、小队可视化数据
+│   ├── customization.mjs     # 本机 engine-mode 配置与模板文件夹扫描
+│   └── teams.mjs             # 小队可视化数据层：会话→工作区解析、teams 读取/摘要/明细
 ├── cordis.patch.yml          # Bundle 补丁：内嵌模块、engine-mode 预设、persona
 ├── locale/                   # 插件中英文元信息（zh.json / en.json）
 ├── docs/                     # CAPABILITIES.md / PROTOCOL.md / DETAIL(.zh).md / preview.svg
@@ -336,6 +342,7 @@ npm test
 - v2.3.0：新增模型增强蒸馏（`useModel`，调用默认 DSH 模型生成 `modelDistillation`）；人设预置注入“任何潜在分歧/歧义必须先提问并等待回复”；新增 `engine_ref` 数据链与各工具 `refs`（team_send 可仅带 refs、artifact/memory 可带 refs、git checkpoint 可引用 artifact、memory_search 默认紧凑摘要）。
 - v2.4.0：移除模板蒸馏与文风蒸馏（`docx_profile.py` / `pdf_profile.py` / `style_profile.py`、`/learn/*`、`/delete`、`modelDistillation`、`formats/`、`styles/`、`profile:` ref）；新增「模板文件夹」配置（`templateFolder`）与 `/state`+`/config` 接口，会话自动匹配并复制副本套用模板、不修改模板原文件。
 - v2.5.0：插件自身实现语言统一为 JavaScript（`review_gate.py` → `review_gate.js`）；文档与测试相应更新；`package.json` 版本 2.5.0。
+- v2.6.0：新增右侧边栏「小队可视化」面板与 Host 只读接口 `/engine-mode-console/api/teams`、`/team`（`lib/teams.mjs`）；`dsh.client.inject` 增加 `@deepseek-ai/dsh-client-ui-sidebar-right`（需宿主提供右侧边栏客户端服务，缺失时面板不激活，不影响其余功能）；既有小队/记忆/审核数据无需迁移。
 
 ## 许可证与致谢
 

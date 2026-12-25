@@ -47,6 +47,8 @@ test('console host registers all route handlers and removes them on disposal', (
   for (const path of [
     '/engine-mode-console/api/state',
     '/engine-mode-console/api/config',
+    '/engine-mode-console/api/teams',
+    '/engine-mode-console/api/team',
   ]) assert.ok(harness.routes.has(path), 'missing route ' + path)
   assert.equal(harness.routes.has('/engine-mode-console/api/learn/format'), false)
   assert.equal(harness.routes.has('/engine-mode-console/api/learn/style'), false)
@@ -158,3 +160,91 @@ test('client bundle registers a sidebar row and matching main page and cleans up
   assert.equal(disposed.length, 2)
   assert.equal(selected, 'other')
 })
+
+test('console team routes list and read workspace teams scoped to the session', async (t) => {
+  const workspace = mkdtempSync(join(tmpdir(), 'engine-teams-ws-'))
+  const sessionId = 'sess-abc'
+  const harness = createHarness({ sessions: { get: (id) => (id === sessionId ? { header: { cwd: workspace } } : undefined) } })
+  await new Promise((resolveListen) => harness.server.listen(0, '127.0.0.1', resolveListen))
+  t.after(() => {
+    harness.server.close()
+    harness.cleanup()
+    rmSync(workspace, { recursive: true, force: true })
+  })
+  const base = 'http://127.0.0.1:' + harness.server.address().port + '/engine-mode-console/api'
+  async function get(pathname) {
+    const response = await fetch(base + pathname)
+    return { status: response.status, data: await response.json() }
+  }
+
+  const teamsDir = join(workspace, '.dsh-engine-mode', 'teams')
+  mkdirSync(teamsDir, { recursive: true })
+  writeFileSync(join(teamsDir, 'team-01.json'), JSON.stringify({
+    schemaVersion: 1, id: 'team-01', title: '轴承座设计', status: 'active',
+    members: ['cad', 'reviewer'],
+    messages: [
+      { id: 'm1', from: 'cad', to: 'reviewer', subject: '模型就绪', body: '请审查', at: '2026-01-01T00:00:00.000Z' },
+      { id: 'm2', from: 'cad', to: '*', subject: '决策', body: 'QT500-7', at: '2026-01-01T00:01:00.000Z' },
+    ],
+    artifacts: [{ name: 'model', path: '/x/model.step', from: 'cad', sha256: 'a'.repeat(64), at: '2026-01-01T00:00:30.000Z' }],
+    createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:01:00.000Z',
+  }), 'utf8')
+
+  let res = await get('/teams?sessionId=' + sessionId)
+  assert.equal(res.status, 200)
+  assert.equal(res.data.ok, true)
+  assert.equal(res.data.teams.length, 1)
+  assert.equal(res.data.teams[0].id, 'team-01')
+  assert.equal(res.data.teams[0].messageCount, 2)
+  assert.deepEqual(res.data.teams[0].members, ['cad', 'reviewer'])
+
+  res = await get('/team?sessionId=' + sessionId + '&teamId=team-01')
+  assert.equal(res.status, 200)
+  assert.equal(res.data.team.title, '轴承座设计')
+  assert.equal(res.data.team.messages[1].broadcast, true)
+  assert.equal(res.data.team.artifacts[0].name, 'model')
+
+  assert.equal((await get('/teams')).status, 400)
+  assert.equal((await get('/teams?sessionId=unknown')).status, 400)
+  assert.equal((await get('/team?sessionId=' + sessionId + '&teamId=..%2Fescape')).status, 400)
+  assert.equal((await get('/team?sessionId=' + sessionId + '&teamId=team-99')).status, 404)
+})
+
+test('client bundle registers the right sidebar team visualization for sidebar-right hosts', async () => {
+  const vm = await import('node:vm')
+  const code = readFileSync(join(ROOT, 'client.js'), 'utf8')
+  let definition
+  const sandbox = { window: { __ModuleLoader__: { load(def) { definition = def } } } }
+  vm.runInNewContext(code, sandbox)
+  const React = { createElement() { return {} }, useState() {}, useEffect() {}, useRef() { return { current: null } } }
+  const plugin = definition.factory((name) => { assert.equal(name, 'react'); return React })
+
+  const tabDefs = []
+  const nativeRegs = []
+  const native = {
+    effect(fn) { return fn() },
+    sidebarRightTabs: { register(def) { tabDefs.push(def); return () => {} } },
+    sidebarRight: { openResource() {}, openTab() {} },
+    slots: {
+      inject(name, callback) { assert.ok(['sidebar.right.pane.tab', 'conversation.session.header.actions'].includes(name)); return callback() },
+      register(spec) { nativeRegs.push(spec); return () => {} },
+    },
+  }
+  const ctx = {
+    slots: { inject(name, callback) { assert.ok(['main', 'sidebar.panellist'].includes(name)); return callback() }, register() { return () => {} } },
+    layout: {},
+    inject(deps, callback) { assert.deepEqual(Array.from(deps), ['sidebarRight', 'sidebarRightTabs']); return callback(native) },
+  }
+  plugin.apply(ctx)
+
+  const def = tabDefs.find((item) => item.kind === 'engine-teams')
+  assert.ok(def, 'engine-teams tab type registered')
+  assert.equal(def.id, 'dsh-engine-mode/teams')
+  assert.ok(Array.isArray(def.patterns))
+  assert.equal(def.canOpen('dsh-resource://engine-teams/team-01'), true)
+  assert.equal(def.canOpen('dsh-resource://other/x'), false)
+  assert.match(def.title('dsh-resource://engine-teams/team-01'), /team-01/)
+  assert.ok(nativeRegs.some((spec) => spec.name === 'sidebar.right.pane.tab' && spec.key === 'dsh-engine-mode/teams'))
+  assert.ok(nativeRegs.some((spec) => spec.name === 'conversation.session.header.actions'))
+})
+

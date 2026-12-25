@@ -369,3 +369,37 @@ description: ...
 ### 8.6 模板文件夹扫描
 
 `GET /state` 的 `templates` 由 `lib/customization.mjs` 的 `scanTemplateFolder(folder)` 生成：扫描 `templateFolder` 顶层、扩展名为 `.docx / .dotx / .doc / .dotm / .pdf` 的文件（最多 500 个，按文件名排序），返回 `name/path/ext/size/modifiedAt`。该扫描**只读**，不复制、不修改模板文件夹中的任何文件；论文套用由会话中的 agent 按系统提示词复制模板副本后用 Office 工具完成。插件不再包含模板/文风蒸馏脚本与相关接口。
+
+## 9. 小队可视化面板（v2.6.0）
+
+工程模式在会话**右侧边栏**提供一个「小队可视化」面板，展示小队分工（成员与各自产物）和成员间通讯（定向消息与广播）。当会话工作区中出现**新的小队**（原生 `engine_team_create` 落盘）时，会话头探针会自动在右侧边栏打开该小队标签。
+
+### 9.1 客户端注册
+
+`client.js` 在同一 Web bundle 内（保留左侧栏「工程模式」入口与控制台页）额外注册右侧边栏，依赖客户端服务 `sidebarRight` / `sidebarRightTabs`（`package.json` 的 `dsh.client.inject` 含 `@deepseek-ai/dsh-client-ui-sidebar-right`）：
+
+- Tab 类型：`{ id: 'dsh-engine-mode/teams', kind: 'engine-teams', patterns: ['dsh-resource://engine-teams/**'], priority: 'builtin', canOpen, title }`。
+- 面板体：`slots.register({ name: 'sidebar.right.pane.tab', key: 'dsh-engine-mode/teams' }, TeamPanel)`。
+- 会话头入口：`slots.register({ name: 'conversation.session.header.actions', id: 'engine-teams-entry', order: 56, inject: () => ({ openTeams }) }, TeamsEntry)`；`openTeams` 调用 `sidebarRight.openResource('dsh-resource://engine-teams/<teamId>', { kind: 'engine-teams' })`。
+- 自动打开：`TeamsEntry` 挂载即轮询 `GET /teams?sessionId=`，首帧记录已存在小队（不弹旧队），其后发现新 `teamId` 即自动打开。
+
+### 9.2 小队数据接口（只读，沿用 DSH 同源鉴权）
+
+由 `lib/console.mjs` 注册（`lib/teams.mjs` 实现），从 `sessionId` 解析当前会话工作区（`ctx.sessions` → `ctx.workingDirectory` → `sessionPersistence` 头信息 → 客户端 `cwd` 兜底），只读 `<workspace>/.dsh-engine-mode/teams/`：
+
+| 方法与路径 | 请求 | 响应 |
+|---|---|---|
+| `GET /engine-mode-console/api/teams` | `?sessionId=<id>` | `{ ok, sessionId, workspace, teams: [{ id, title, status, members, messageCount, artifactCount, createdAt, updatedAt }] }`（按 `updatedAt` 倒序） |
+| `GET /engine-mode-console/api/team` | `?sessionId=<id>&teamId=<id>` | `{ ok, sessionId, team: { id, title, status, members, createdAt, updatedAt, messages: [{ id, from, to, broadcast, subject, body, at, refs }], artifacts: [{ name, from, path, sha256, at, refs }], roster: [{ id, role, status, sent, received, artifactCount, lastActiveAt }], edges: [{ from, to, count, broadcast }] } }` |
+
+- 缺参或无法解析工作区返回 400；未知小队返回 404；`teamId` 非法（含路径分隔/`..`）返回 400。
+- 只读、不修改小队文件；返回体对消息/产物数量与正文字节做上限截断，避免超大响应。数据格式与原生 `engine_team_*` 写入的 `teams/<teamId>.json` 一致，无需迁移。
+
+### 9.3 成员状态与关系图（`lib/teams.mjs`）
+
+`roster` 与 `edges` 由 `lib/teams.mjs` 的 `buildRoster` / `buildEdges` 在每次 `/team` 请求时按当前时间派生：
+
+- `roster[].status` 取值：`active`（活跃：90 秒内有活动）、`waiting`（待处理：最近一次是发给他的、尚未回应的定向消息，10 分钟内）、`idle`（空闲：有历史活动但超 90 秒无新动作）、`silent`（未发言：从未收发消息/产物）、`done`（已完成：团队 `status` 为 done/closed 等）。`role` 为 `member` 或 `captain`（`captain` 若出现在消息中会在聚合时补充并置顶）。
+- 活动信号来自消息与产物时间戳；`sent`/`received`/`artifactCount`/`lastActiveAt` 一并返回，供前端显示“几分钟前”。
+- `edges` 为有向通讯聚合：`from → to` 计数；广播（`to:"*"`）收敛为指向 `__broadcast__` 的边并标记 `broadcast:true`。
+- 前端 `client.js` 以圆形布局渲染 SVG 节点连线图（captain 居中、其余成环、广播虚拟节点入环），节点颜色按 `status` 着色，悬停高亮相邻连线；下方「成员状态」列表逐行显示状态点、收发计数与相对时间。

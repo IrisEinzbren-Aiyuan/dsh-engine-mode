@@ -349,6 +349,364 @@ window.__ModuleLoader__.load({
       );
     }
 
+    // ===== 右侧边栏 · 小队可视化 =====
+    const TEAMS_TAB_ID = 'dsh-engine-mode/teams';
+    const TEAMS_TAB_KIND = 'engine-teams';
+    const TEAMS_PREFIX = 'dsh-resource://engine-teams/';
+    function teamAddress(teamId) { return TEAMS_PREFIX + encodeURIComponent(String(teamId)); }
+    function parseTeamAddress(address) {
+      if (typeof address !== 'string' || !address.startsWith(TEAMS_PREFIX)) return null;
+      const raw = address.slice(TEAMS_PREFIX.length);
+      if (!raw) return null;
+      try { return decodeURIComponent(raw); } catch (error) { return raw; }
+    }
+    function teamStatusLabel(status) {
+      const map = { active: '进行中', done: '已完成', complete: '已完成', closed: '已结束', archived: '已归档', paused: '已暂停' };
+      return map[String(status || '')] || String(status || '进行中');
+    }
+
+    // Member status palette + labels; mirrors the host-derived roster status.
+    const MEMBER_STATUS_META = {
+      active: { label: '活跃', color: '#2ecc71' },
+      waiting: { label: '待处理', color: '#f1c40f' },
+      idle: { label: '空闲', color: '#95a5a6' },
+      silent: { label: '未发言', color: '#5b6470' },
+      done: { label: '已完成', color: '#3498db' },
+    };
+    const BROADCAST_NODE = '__broadcast__';
+    function memberStatusMeta(status) { return MEMBER_STATUS_META[status] || MEMBER_STATUS_META.idle; }
+    function relativeTime(iso, nowMs) {
+      if (!iso) return '—';
+      const then = Date.parse(iso);
+      if (Number.isNaN(then)) return '—';
+      const diff = nowMs - then;
+      if (diff < 60000) return '刚刚';
+      const min = Math.floor(diff / 60000);
+      if (min < 60) return min + ' 分钟前';
+      const hr = Math.floor(min / 60);
+      if (hr < 24) return hr + ' 小时前';
+      return Math.floor(hr / 24) + ' 天前';
+    }
+    // Circular layout: captain (if any) at the center, everyone else on a ring;
+    // a virtual broadcast node joins the ring when broadcasts exist.
+    function layoutTeamGraph(roster, edges) {
+      const nodes = roster.map(function (r) { return { id: r.id, role: r.role, status: r.status }; });
+      if (edges.some(function (e) { return e.to === BROADCAST_NODE; })) nodes.push({ id: BROADCAST_NODE, role: 'broadcast', status: 'broadcast' });
+      const captain = nodes.find(function (n) { return n.role === 'captain'; });
+      const ringNodes = nodes.filter(function (n) { return n !== captain; });
+      const cx = 160, cy = 132, R = Math.max(58, Math.min(96, 30 + ringNodes.length * 10));
+      const pos = {};
+      ringNodes.forEach(function (n, i) {
+        const angle = -Math.PI / 2 + (i / Math.max(1, ringNodes.length)) * Math.PI * 2;
+        pos[n.id] = { x: cx + R * Math.cos(angle), y: cy + R * Math.sin(angle) };
+      });
+      if (captain) pos[captain.id] = { x: cx, y: cy };
+      return { nodes: nodes, pos: pos };
+    }
+    function TeamGraph(props) {
+      const edges = props.edges || [];
+      const roster = props.roster || [];
+      const [hover, setHover] = useState('');
+      const layout = layoutTeamGraph(roster, edges);
+      const pos = layout.pos;
+      const radius = layout.nodes.filter(function (n) { return n.role !== 'captain'; }).length > 7 ? 14 : 16;
+      const lines = edges.map(function (edge, i) {
+        const a = pos[edge.from], b = pos[edge.to];
+        if (!a || !b) return null;
+        const active = !hover || edge.from === hover || edge.to === hover;
+        return h('line', {
+          key: 'e' + i, x1: a.x, y1: a.y, x2: b.x, y2: b.y,
+          stroke: edge.broadcast ? '#8a7ff0' : 'var(--dsw-alias-label-tertiary, #9aa4b2)',
+          strokeWidth: 1.2 + Math.min(edge.count, 6) * 0.7,
+          strokeDasharray: edge.broadcast ? '4 3' : undefined,
+          strokeOpacity: active ? 0.9 : 0.12,
+          markerEnd: 'url(#tms-arrow)',
+        });
+      });
+      const nodeEls = layout.nodes.map(function (node) {
+        const p = pos[node.id];
+        if (!p) return null;
+        const meta = node.role === 'broadcast' ? { label: '全体', color: '#8a7ff0' } : memberStatusMeta(node.status);
+        const connected = !hover || hover === node.id || edges.some(function (e) {
+          return (e.from === node.id && e.to === hover) || (e.to === node.id && e.from === hover);
+        });
+        const isCaptain = node.role === 'captain';
+        return h('g', {
+          key: 'n' + node.id, transform: 'translate(' + p.x + ',' + p.y + ')',
+          style: { cursor: 'default' }, opacity: connected ? 1 : 0.3,
+          onMouseEnter: function () { setHover(node.id); },
+          onMouseLeave: function () { setHover(''); },
+        },
+          h('circle', { r: radius, fill: meta.color, stroke: isCaptain ? 'var(--dsw-alias-state-business-primary, #6c5ce7)' : 'var(--dsw-alias-bg-base, #fff)', strokeWidth: isCaptain ? 3 : 2 }),
+          h('text', { x: 0, y: 4, textAnchor: 'middle', fontSize: radius < 16 ? 9 : 11, fontWeight: 600, fill: '#fff' }, String(node.id === BROADCAST_NODE ? '全' : node.id).slice(0, 1).toUpperCase()),
+          h('text', { x: 0, y: radius + 12, textAnchor: 'middle', fontSize: 9.5, fill: 'var(--dsw-alias-label-secondary, #666)' }, node.id === BROADCAST_NODE ? '全体' : (isCaptain ? '队长' : node.id))
+        );
+      });
+      return h('svg', { viewBox: '0 0 320 280', style: { width: '100%', height: 'auto', display: 'block', overflow: 'visible' } },
+        h('defs', null, h('marker', { id: 'tms-arrow', viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 5, markerHeight: 5, orient: 'auto-start-reverse' },
+          h('path', { d: 'M0,0 L10,5 L0,10 z', fill: 'var(--dsw-alias-label-tertiary, #9aa4b2)' })
+        )),
+        lines, nodeEls
+      );
+    }
+
+    const TEAMS_CSS = [
+      '.tms-page{display:flex;flex-direction:column;gap:12px;height:100%;overflow:auto;padding:14px 14px 20px;box-sizing:border-box;color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.55}',
+      '.tms-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px}',
+      '.tms-h2{margin:0;font-size:15px;font-weight:600}',
+      '.tms-count{font-size:12px;color:var(--dsw-alias-label-tertiary)}',
+      '.tms-alert{border-radius:8px;padding:8px 10px;font-size:12px;background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 12%,transparent);color:var(--dsw-alias-state-error-primary);word-break:break-word}',
+      '.tms-team-tabs{display:flex;flex-wrap:wrap;gap:6px}',
+      '.tms-team-tab{font:inherit;font-size:12px;padding:3px 9px;border-radius:999px;border:0.5px solid var(--dsw-alias-border-l3);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.tms-team-tab-active{background:var(--dsw-alias-state-business-primary);color:var(--dsw-alias-label-primary-foreground);border-color:transparent}',
+      '.tms-detail{display:flex;flex-direction:column;gap:14px}',
+      '.tms-team-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}',
+      '.tms-team-title{font-size:14px;font-weight:600;word-break:break-word}',
+      '.tms-status{font-size:11px;padding:1px 8px;border-radius:999px;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-secondary)}',
+      '.tms-meta{font-size:12px;color:var(--dsw-alias-label-tertiary)}',
+      '.tms-sec{display:flex;flex-direction:column;gap:8px}',
+      '.tms-sec-title{margin:0;font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary)}',
+      '.tms-members{display:flex;flex-wrap:wrap;gap:8px}',
+      '.tms-member{display:inline-flex;align-items:center;gap:8px;padding:5px 10px;border-radius:8px;border:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1,transparent)}',
+      '.tms-member-name{font-weight:500}',
+      '.tms-member-owned{font-size:11px;color:var(--dsw-alias-label-tertiary)}',
+      '.tms-artifacts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}',
+      '.tms-artifact{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:8px;background:var(--dsw-alias-bg-layer-2,rgba(0,0,0,.03));font-size:12px}',
+      '.tms-art-name{font-weight:500;word-break:break-word}',
+      '.tms-art-from{color:var(--dsw-alias-label-secondary)}',
+      '.tms-art-hash{margin-left:auto;font-size:11px;color:var(--dsw-alias-label-tertiary);font-family:"JetBrains Mono",ui-monospace,monospace}',
+      '.tms-msgs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}',
+      '.tms-msg{border-left:2px solid var(--dsw-alias-border-l3);padding:6px 0 6px 10px;display:flex;flex-direction:column;gap:3px}',
+      '.tms-msg-broadcast{border-left-color:var(--dsw-alias-state-business-primary)}',
+      '.tms-msg-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
+      '.tms-msg-route{font-weight:600;font-size:12px}',
+      '.tms-tag-bc{font-size:10px;padding:0 6px;border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 16%,transparent);color:var(--dsw-alias-state-business-primary)}',
+      '.tms-msg-time{margin-left:auto;font-size:11px;color:var(--dsw-alias-label-tertiary)}',
+      '.tms-msg-subject{font-weight:500;word-break:break-word}',
+      '.tms-msg-body{white-space:pre-wrap;word-break:break-word;color:var(--dsw-alias-label-secondary)}',
+      '.tms-refs{display:flex;flex-wrap:wrap;gap:5px;margin-top:2px}',
+      '.tms-ref{font-size:10px;padding:1px 6px;border-radius:999px;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-tertiary);font-family:"JetBrains Mono",ui-monospace,monospace}',
+      '.tms-empty,.tms-empty-sm{display:flex;align-items:center;gap:8px;color:var(--dsw-alias-label-tertiary)}',
+      '.tms-empty{min-height:120px;justify-content:center;text-align:center}',
+      '.tms-empty-sm{padding:8px 0;font-size:12px}',
+      '.tms-entry-btn{font:inherit;font-size:12px;line-height:18px;color:inherit;background:transparent;border:0.5px solid var(--dsw-alias-border-l2,color-mix(in srgb,currentColor 22%,transparent));border-radius:8px;padding:2px 9px;cursor:pointer;white-space:nowrap}',
+      '.tms-entry-btn:hover{background:var(--dsw-alias-interactive-bg-hover)}',
+      '.tms-sec-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}',
+      '.tms-legend{display:flex;flex-wrap:wrap;gap:10px;font-size:11px;color:var(--dsw-alias-label-tertiary)}',
+      '.tms-legend-item{display:inline-flex;align-items:center;gap:4px}',
+      '.tms-dot{display:inline-block;width:8px;height:8px;border-radius:50%;flex:none}',
+      '.tms-graph-wrap{border:0.5px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--dsw-alias-bg-layer-1,transparent);padding:4px 6px}',
+      '.tms-roster{display:flex;flex-direction:column;gap:2px}',
+      '.tms-roster-row{display:flex;align-items:center;gap:8px;padding:5px 4px;border-bottom:0.5px solid var(--dsw-alias-border-l2);font-size:12px}',
+      '.tms-roster-row:last-child{border-bottom:none}',
+      '.tms-roster-name{font-weight:500;word-break:break-word}',
+      '.tms-roster-status{font-size:11px;font-weight:600}',
+      '.tms-roster-meta{color:var(--dsw-alias-label-tertiary);font-size:11px}',
+      '.tms-roster-time{margin-left:auto;color:var(--dsw-alias-label-tertiary);font-size:11px;white-space:nowrap}',
+    ].join('\n');
+
+    function TeamPanel(props) {
+      const sessionId = props.sessionId;
+      const useTabInfo = props.useTabInfo;
+      const initialTeamId = (function () {
+        try {
+          const info = useTabInfo && useTabInfo();
+          const tab = info && info.tab;
+          const parsed = parseTeamAddress(tab && tab.contentId);
+          if (parsed) return parsed;
+          const nav = tab && tab.navigation;
+          if (nav && typeof nav.teamId === 'string') return nav.teamId;
+        } catch (error) { /* ignore */ }
+        return '';
+      })();
+      const [teams, setTeams] = useState([]);
+      const [team, setTeam] = useState(null);
+      const [selected, setSelected] = useState(initialTeamId);
+      const [error, setError] = useState('');
+      const [loading, setLoading] = useState(true);
+      const selectedRef = useRef(initialTeamId);
+      const tickRef = useRef(null);
+
+      useEffect(function () {
+        let alive = true;
+        let timer = null;
+        async function tick() {
+          try {
+            const res = await apiRequest('/teams?sessionId=' + encodeURIComponent(sessionId));
+            if (!alive) return;
+            const list = Array.isArray(res.teams) ? res.teams : [];
+            setTeams(list);
+            let sel = selectedRef.current;
+            if (!sel || !list.some(function (t) { return t.id === sel; })) sel = list.length ? list[0].id : '';
+            selectedRef.current = sel;
+            setSelected(sel);
+            if (sel) {
+              const det = await apiRequest('/team?sessionId=' + encodeURIComponent(sessionId) + '&teamId=' + encodeURIComponent(sel));
+              if (!alive) return;
+              setTeam(det.team || null);
+            } else {
+              setTeam(null);
+            }
+            setError('');
+          } catch (err) {
+            if (alive) setError(String(err && err.message ? err.message : err));
+          } finally {
+            if (alive) setLoading(false);
+          }
+        }
+        tickRef.current = tick;
+        tick();
+        timer = setInterval(function () {
+          if (typeof document === 'undefined' || document.visibilityState !== 'hidden') tick();
+        }, 2500);
+        return function () { alive = false; if (timer) clearInterval(timer); tickRef.current = null; };
+      }, [sessionId]);
+
+      function chooseTeam(idValue) {
+        selectedRef.current = idValue;
+        setSelected(idValue);
+        if (tickRef.current) tickRef.current();
+      }
+
+      function renderDetail() {
+        if (!team) {
+          if (loading && !teams.length) return h('div', { className: 'tms-empty' }, h(Spinner), h('span', null, '正在读取小队数据…'));
+          return h('div', { className: 'tms-empty' }, teams.length ? '选择一支小队查看详情。' : '尚未发现小队。工程模式开始建队任务后会自动出现在这里。');
+        }
+        const members = Array.isArray(team.members) ? team.members : [];
+        const artifacts = Array.isArray(team.artifacts) ? team.artifacts : [];
+        const messages = Array.isArray(team.messages) ? team.messages : [];
+        const roster = Array.isArray(team.roster) ? team.roster : [];
+        const edges = Array.isArray(team.edges) ? team.edges : [];
+        const nowMs = Date.now();
+        const legend = h('div', { className: 'tms-legend' }, Object.keys(MEMBER_STATUS_META).map(function (key) {
+          const meta = MEMBER_STATUS_META[key];
+          return h('span', { key: key, className: 'tms-legend-item' }, h('span', { className: 'tms-dot', style: { background: meta.color } }), meta.label);
+        }));
+        const recent = messages.slice(-20).reverse();
+        return h('div', { className: 'tms-detail' },
+          h('div', { className: 'tms-team-head' },
+            h('span', { className: 'tms-team-title' }, team.title || team.id),
+            h('span', { className: 'tms-status' }, teamStatusLabel(team.status)),
+            h('span', { className: 'tms-meta' }, members.length + ' 成员 · ' + messages.length + ' 通讯 · ' + artifacts.length + ' 产物')
+          ),
+          h('section', { className: 'tms-sec' },
+            h('div', { className: 'tms-sec-head' }, h('h3', { className: 'tms-sec-title' }, '通讯关系图'), legend),
+            roster.length
+              ? h('div', { className: 'tms-graph-wrap' }, h(TeamGraph, { roster: roster, edges: edges }))
+              : h('div', { className: 'tms-empty-sm' }, '暂无成员与通讯')
+          ),
+          h('section', { className: 'tms-sec' },
+            h('h3', { className: 'tms-sec-title' }, '成员状态'),
+            roster.length
+              ? h('div', { className: 'tms-roster' }, roster.map(function (member) {
+                  const meta = memberStatusMeta(member.status);
+                  return h('div', { key: member.id, className: 'tms-roster-row' },
+                    h('span', { className: 'tms-dot', style: { background: meta.color } }),
+                    h('span', { className: 'tms-roster-name' }, (member.role === 'captain' ? '队长 · ' : '') + member.id),
+                    h('span', { className: 'tms-roster-status', style: { color: meta.color } }, meta.label),
+                    h('span', { className: 'tms-roster-meta' }, member.sent + ' 发 · ' + member.received + ' 收' + (member.artifactCount ? ' · ' + member.artifactCount + ' 产物' : '')),
+                    h('span', { className: 'tms-roster-time' }, relativeTime(member.lastActiveAt, nowMs))
+                  );
+                }))
+              : h('div', { className: 'tms-empty-sm' }, '暂无成员')
+          ),
+          artifacts.length
+            ? h('section', { className: 'tms-sec' },
+                h('h3', { className: 'tms-sec-title' }, '小队产物'),
+                h('ul', { className: 'tms-artifacts' }, artifacts.map(function (artifact, index) {
+                  return h('li', { key: index, className: 'tms-artifact' },
+                    h('span', { className: 'tms-art-name' }, artifact.name || '(未命名)'),
+                    h('span', { className: 'tms-art-from' }, artifact.from || '—'),
+                    h('code', { className: 'tms-art-hash', title: artifact.sha256 || '' }, (artifact.sha256 || '').slice(0, 10))
+                  );
+                }))
+              )
+            : null,
+          messages.length
+            ? h('section', { className: 'tms-sec' },
+                h('h3', { className: 'tms-sec-title' }, '通讯明细'),
+                h('ol', { className: 'tms-msgs' }, recent.map(function (message, index) {
+                  return h('li', { key: message.id || index, className: 'tms-msg' + (message.broadcast ? ' tms-msg-broadcast' : '') },
+                    h('div', { className: 'tms-msg-head' },
+                      h('span', { className: 'tms-msg-route' }, message.from + ' → ' + (message.broadcast ? '全体' : message.to)),
+                      message.broadcast ? h('span', { className: 'tms-tag-bc' }, '广播') : null,
+                      h('time', { className: 'tms-msg-time' }, formatTime(message.at))
+                    ),
+                    message.subject ? h('div', { className: 'tms-msg-subject' }, message.subject) : null,
+                    message.body ? h('div', { className: 'tms-msg-body' }, message.body) : null,
+                    (message.refs && message.refs.length)
+                      ? h('div', { className: 'tms-refs' }, message.refs.map(function (ref, i) { return h('span', { key: i, className: 'tms-ref' }, ref); }))
+                      : null
+                  );
+                }))
+              )
+            : null
+        );
+      }
+
+      const teamTabs = teams.length > 1
+        ? h('div', { className: 'tms-team-tabs' }, teams.map(function (item) {
+            return h('button', {
+              key: item.id, type: 'button',
+              className: 'tms-team-tab' + (item.id === selected ? ' tms-team-tab-active' : ''),
+              onClick: function () { chooseTeam(item.id); },
+            }, item.title || item.id);
+          }))
+        : null;
+
+      return h('div', { className: 'tms-page' },
+        h('style', null, TEAMS_CSS),
+        h('div', { className: 'tms-head' },
+          h('h2', { className: 'tms-h2' }, '小队可视化'),
+          teams.length ? h('span', { className: 'tms-count' }, teams.length + ' 支小队') : null
+        ),
+        error ? h('div', { className: 'tms-alert', role: 'alert' }, error) : null,
+        teamTabs,
+        renderDetail()
+      );
+    }
+
+    // Per-conversation header entry: shows a button once teams exist and
+    // auto-opens the sidebar tab the moment a new team starts a task.
+    function TeamsEntry(props) {
+      const sessionId = props.sessionId;
+      const openTeams = props.openTeams;
+      const [teams, setTeams] = useState(null);
+      const known = useRef(null);
+      useEffect(function () {
+        let alive = true;
+        let timer = null;
+        async function tick() {
+          try {
+            const res = await apiRequest('/teams?sessionId=' + encodeURIComponent(sessionId));
+            if (!alive) return;
+            const list = Array.isArray(res.teams) ? res.teams : [];
+            setTeams(list);
+            const ids = list.map(function (t) { return t.id; });
+            if (known.current === null) {
+              known.current = new Set(ids);
+            } else {
+              const fresh = list.filter(function (t) { return !known.current.has(t.id); });
+              ids.forEach(function (id) { if (known.current) known.current.add(id); });
+              if (fresh.length && typeof openTeams === 'function') openTeams(fresh[0].id);
+            }
+          } catch (error) { /* keep last known state; retry next tick */ }
+        }
+        tick();
+        timer = setInterval(function () {
+          if (typeof document === 'undefined' || document.visibilityState !== 'hidden') tick();
+        }, 4000);
+        return function () { alive = false; if (timer) clearInterval(timer); };
+      }, [sessionId]);
+      if (!teams || !teams.length) return null;
+      return h('button', {
+        type: 'button', className: 'tms-entry-btn',
+        title: '在右侧栏打开工程模式小队可视化',
+        onClick: function () { if (typeof openTeams === 'function') openTeams(teams[0].id); },
+      }, '小队(' + teams.length + ')');
+    }
+
     function apply(ctx) {
       const disposers = [];
       const keep = function (disposer) { if (typeof disposer === 'function') disposers.push(disposer); };
@@ -360,6 +718,48 @@ window.__ModuleLoader__.load({
       keep(ctx.slots.inject('sidebar.panellist', function () {
         return ctx.slots.register({ name: 'sidebar.panellist', id: PANEL_ID, order: 15, label: '工程模式' }, EngineModeIcon);
       }));
+      // 右侧边栏：注册「小队可视化」标签类型、面板体与会话头入口；新小队出现时自动打开。
+      if (typeof ctx.inject === 'function') {
+        ctx.inject(['sidebarRight', 'sidebarRightTabs'], function (native) {
+          native.effect(function () {
+            return native.sidebarRightTabs.register({
+              id: TEAMS_TAB_ID,
+              kind: TEAMS_TAB_KIND,
+              patterns: [TEAMS_PREFIX + '**'],
+              priority: 'builtin',
+              canOpen: function (address) { return parseTeamAddress(address) !== null; },
+              title: function (address) {
+                const teamId = parseTeamAddress(address);
+                return teamId ? '小队 · ' + teamId : '小队可视化';
+              },
+            });
+          });
+          native.effect(function () {
+            return native.slots.inject('sidebar.right.pane.tab', function () {
+              return native.slots.register({ name: 'sidebar.right.pane.tab', key: TEAMS_TAB_ID }, function (tabProps) {
+                return h(TeamPanel, { sessionId: tabProps.sessionId, useTabInfo: tabProps.useTabInfo });
+              });
+            });
+          });
+          native.effect(function () {
+            return native.slots.inject('conversation.session.header.actions', function () {
+              return native.slots.register({
+                name: 'conversation.session.header.actions',
+                id: 'engine-teams-entry',
+                order: 56,
+                inject: function () {
+                  return {
+                    openTeams: function (teamId) {
+                      try { native.sidebarRight.openResource(teamAddress(teamId), { kind: TEAMS_TAB_KIND }); }
+                      catch (error) { /* sidebar unavailable in this host */ }
+                    },
+                  };
+                },
+              }, TeamsEntry);
+            });
+          });
+        });
+      }
       return function () {
         for (const dispose of disposers.reverse()) {
           try { dispose(); } catch (error) { /* already collapsed */ }
