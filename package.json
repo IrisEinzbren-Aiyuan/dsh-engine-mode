@@ -60,11 +60,12 @@
     "@deepseek-ai/schemastery": ">=3.18.0 <4"
   },
   "scripts": {
-    "test": "npm run test:manifest && npm run test:native && npm run test:console && npm run test:teams && npm run test:zotero && npm run test:review",
+    "test": "npm run test:manifest && npm run test:native && npm run test:console && npm run test:teams && npm run test:update && npm run test:zotero && npm run test:review",
     "test:manifest": "node --test test/manifest.test.mjs",
     "test:native": "node --test test/native.test.mjs",
     "test:console": "node --test test/console.test.mjs",
     "test:teams": "node --test test/teams.test.mjs",
+    "test:update": "node --test test/update.test.mjs",
     "test:zotero": "node --test test/zotero-domain.test.mjs test/zotero-note-html.test.mjs test/zotero-router-guard.test.mjs test/zotero-live.test.mjs",
     "test:review": "node --test test/review-gate.test.js"
   },

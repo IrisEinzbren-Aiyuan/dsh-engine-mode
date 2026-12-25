@@ -34,6 +34,7 @@ window.__ModuleLoader__.load({
       '.em-field{display:flex;flex-direction:column;gap:4px;margin-bottom:12px;min-width:0}',
       '.em-label{font-size:13px;font-weight:500;color:var(--dsw-alias-label-primary)}',
       '.em-help{font-size:12px;color:var(--dsw-alias-label-tertiary)}',
+      '.em-meta-line{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--dsw-alias-label-secondary)}',
       '.em-input,.em-textarea,.em-select{width:100%;box-sizing:border-box;padding:8px 10px;border-radius:var(--dsw-radius-md,8px);border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;outline:none}',
       '.em-textarea{min-height:120px;resize:vertical;font-family:inherit;line-height:1.6}',
       '.em-input:focus,.em-textarea:focus,.em-select:focus{border-color:var(--dsw-alias-state-business-primary)}',
@@ -147,6 +148,9 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = useState('');
       const [notice, setNotice] = useState('');
       const [error, setError] = useState('');
+      const [version, setVersion] = useState('');
+      const [updateInfo, setUpdateInfo] = useState(null);
+      const [updateBusy, setUpdateBusy] = useState('');
       const alive = useRef(true);
 
       useEffect(function () {
@@ -161,6 +165,7 @@ window.__ModuleLoader__.load({
           const res = await apiRequest('/state');
           if (!alive.current) return;
           setData({ templates: res.templates || [] });
+          if (typeof res.version === 'string') setVersion(res.version);
           setConfig(res.config);
         } catch (err) {
           if (!alive.current) return;
@@ -170,7 +175,12 @@ window.__ModuleLoader__.load({
         }
       }
 
-      useEffect(function () { refresh(true); }, []);
+      useEffect(function () {
+        (async function () {
+          await refresh(true);
+          await refreshUpdate(false);
+        })();
+      }, []);
 
       function clearMessages() { setError(''); setNotice(''); }
 
@@ -183,6 +193,7 @@ window.__ModuleLoader__.load({
             reviewLoop: !!(config && config.reviewLoop),
             customInstructions: (config && config.customInstructions) || '',
             templateFolder: (config && config.templateFolder) || '',
+            autoUpdate: !!(config && config.autoUpdate),
           };
           const res = await apiRequest('/config', { method: 'POST', body: payload });
           if (!alive.current) return;
@@ -193,6 +204,36 @@ window.__ModuleLoader__.load({
           if (alive.current) setError(String(err && err.message ? err.message : err));
         } finally {
           if (alive.current) setBusy('');
+        }
+      }
+
+      async function refreshUpdate(force) {
+        setUpdateBusy('check');
+        try {
+          const res = await apiRequest('/update' + (force ? '?force=1' : ''));
+          if (!alive.current) return;
+          setUpdateInfo(res);
+          if (res && res.autoUpdate && res.updateAvailable && !res.staged) void downloadUpdate();
+        } catch (err) {
+          if (alive.current) setUpdateInfo({ error: String(err && err.message ? err.message : err), current: version });
+        } finally {
+          if (alive.current) setUpdateBusy('');
+        }
+      }
+
+      async function downloadUpdate() {
+        clearMessages();
+        setUpdateBusy('download');
+        try {
+          const res = await apiRequest('/update/download', { method: 'POST', body: {} });
+          if (!alive.current) return;
+          if (res && res.message) setNotice(res.message);
+          const status = await apiRequest('/update');
+          if (alive.current) setUpdateInfo(status);
+        } catch (err) {
+          if (alive.current) setError(String(err && err.message ? err.message : err));
+        } finally {
+          if (alive.current) setUpdateBusy('');
         }
       }
 
@@ -224,11 +265,56 @@ window.__ModuleLoader__.load({
       }
 
       const templates = (data && data.templates) || [];
-      const configValue = config || { intentGuard: true, reviewLoop: false, customInstructions: '', templateFolder: '' };
+      const configValue = config || { intentGuard: true, reviewLoop: false, customInstructions: '', templateFolder: '', autoUpdate: false };
       const tabs = [
         { id: 'config', label: '基础配置' },
         { id: 'templates', label: '模板文件夹' },
       ];
+
+      function renderUpdateCard() {
+        const info = updateInfo || {};
+        const currentVersion = info.current || version || '';
+        const latest = info.latest || '';
+        let statusText = '点击“检查更新”以获取最新版本信息。';
+        if (info.error) statusText = '检查失败：' + info.error;
+        else if (updateBusy === 'check') statusText = '正在检查更新…';
+        else if (info.staged) statusText = '已下载 v' + info.staged.version + ' 到本机暂存，重启/重载 DSH 后生效。';
+        else if (info.updateAvailable) statusText = '发现新版本 v' + latest + '，可下载到本机暂存。';
+        else if (latest) statusText = '已是最新版本。';
+        return h('div', { className: 'em-card' },
+          h('h2', null, '版本与更新'),
+          h('p', { className: 'em-desc' }, '从 GitHub 仓库 IrisEinzbren-Aiyuan/dsh-engine-mode 获取最新发布。自动获取只把发布包下载到本机暂存目录（<DSH_HOME>/engine-mode/updates/），不会覆盖正在运行的插件；重启/重载 DSH 后生效。'),
+          h('div', { className: 'em-meta-line' },
+            h('span', null, '当前版本 ', h('strong', null, currentVersion ? 'v' + currentVersion : '未知')),
+            latest ? h('span', null, '最新版本 ', h('strong', null, 'v' + latest)) : null
+          ),
+          h('div', { className: 'em-help', style: { marginTop: '6px' } }, statusText),
+          info.staged ? h('div', { className: 'em-help', style: { marginTop: '2px', wordBreak: 'break-all' } }, '暂存位置：' + info.staged.path) : null,
+          info.htmlUrl ? h('div', { className: 'em-help', style: { marginTop: '2px' } }, h('a', { href: info.htmlUrl, target: '_blank', rel: 'noopener noreferrer' }, '打开发布页面')) : null,
+          h('label', { className: 'em-switch-row', htmlFor: 'em-auto-update', style: { marginTop: '14px' } },
+            h('span', null,
+              h('span', { className: 'em-label', style: { display: 'block' } }, '自动获取更新'),
+              h('span', { className: 'em-help' }, '开启后，插件启动或打开控制台时会自动检查，并把新版发布包下载到本机暂存目录；不会自动覆盖当前插件。')
+            ),
+            h('input', {
+              id: 'em-auto-update', type: 'checkbox', role: 'switch', className: 'em-switch',
+              checked: !!configValue.autoUpdate,
+              onChange: function (event) {
+                const value = event.target.checked;
+                setConfig(function (current) { return Object.assign({}, current, { autoUpdate: value }); });
+              },
+            })
+          ),
+          h('div', { className: 'em-actions', style: { marginTop: '14px' } },
+            h('button', { type: 'button', className: 'em-btn', disabled: updateBusy !== '', onClick: function () { refreshUpdate(true); } },
+              updateBusy === 'check' ? h(Spinner) : null, updateBusy === 'check' ? '检查中…' : '检查更新'
+            ),
+            (info.updateAvailable && !info.staged) ? h('button', { type: 'button', className: 'em-btn em-btn-primary', disabled: updateBusy !== '', onClick: downloadUpdate },
+              updateBusy === 'download' ? h(Spinner) : null, updateBusy === 'download' ? '下载中…' : '下载更新'
+            ) : null
+          )
+        );
+      }
 
       function renderConfig() {
         return h('div', null,
@@ -277,6 +363,7 @@ window.__ModuleLoader__.load({
               h('span', { className: 'em-help' }, '会追加到工程模式系统提示词，最多 8000 字符。')
             )
           ),
+          renderUpdateCard(),
           h('div', { className: 'em-actions' },
             h('button', { type: 'button', className: 'em-btn em-btn-primary', disabled: busy !== '', onClick: saveConfig },
               busy === 'config' ? h(Spinner) : null,

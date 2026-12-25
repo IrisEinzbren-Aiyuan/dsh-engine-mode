@@ -2,6 +2,9 @@
 
 ## 2.6.0
 
+- 新增**自动从 GitHub 获取更新**（集成在控制台「基础配置」）：新增 `lib/update.mjs`（版本比较、GitHub latest release 检查、下载到暂存）与 Host 路由 `GET /engine-mode-console/api/update`、`POST /engine-mode-console/api/update/download`；新增配置项 `autoUpdate`（默认 `false`），插件启动与控制台打开时自动检查，并把发布包下载到 `<DSH_HOME>/engine-mode/updates/<version>/` 暂存，**不覆盖运行中的插件**，重启/重载 DSH 后生效。
+- 下载仅允许 https 且主机在 GitHub 白名单（`github.com` / `*.githubusercontent.com` / `codeload.github.com` / `release-assets.githubusercontent.com`），未鉴权、不保存凭据；检查结果缓存 10 分钟。
+- `GET /state` 增加 `version`；控制台「基础配置」新增「版本与更新」卡片（检查/下载/自动开关）。新增 `test/update.test.mjs` 并接入 `npm test`，扩展 console/manifest 测试。
 - 新增**右侧边栏「小队可视化」面板**：会话右侧边栏注册 `engine-teams` 标签类型与 `sidebar.right.pane.tab` 面板体，以**关系图（SVG 节点连线）**展示小队成员分工与通讯：captain 居中、成员成环、广播为零散虚线边，边粗细表示通讯次数、悬停高亮相邻关系。任务建立小队（`engine_team_create` 落盘）时，会话头探针自动打开该小队标签；会话头同时提供「小队(N)」按钮手动打开。
 - **成员当前状态**：`lib/teams.mjs` 的 `buildRoster` 依据消息/产物时间戳派生每位成员状态（活跃 / 待处理 / 空闲 / 未发言 / 已完成）与收发来源计数、最近活动时间；面板以状态着色节点 + 状态图例 + 成员状态列表（含“几分钟前”）呈现。
 - 新增 Host 只读接口 `GET /engine-mode-console/api/teams` 与 `GET /engine-mode-console/api/team`（`lib/console.mjs` + 新增 `lib/teams.mjs`）：按 `sessionId` 解析当前会话工作区（`ctx.sessions` / `workingDirectory` / `sessionPersistence` 逐级降级 + 客户端 `cwd` 兜底），只读 `.dsh-engine-mode/teams/<teamId>.json`，`/team` 额外返回派生的 `roster` 与 `edges`；对数量/长度做上限截断、`teamId` 做校验；数据格式与原生 `engine_team_*` 一致，无需迁移。

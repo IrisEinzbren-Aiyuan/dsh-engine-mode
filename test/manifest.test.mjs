@@ -115,6 +115,19 @@ test('engine-mode ships the right sidebar team visualization', () => {
   assert.match(read('docs/PROTOCOL.md'), /\/engine-mode-console\/api\/teams/);
 });
 
+test('engine-mode ships GitHub auto-update in the console basic config', () => {
+  assert.ok(existsSync(join(root, 'lib', 'update.mjs')));
+  const update = read('lib/update.mjs');
+  assert.match(update, /IrisEinzbren-Aiyuan\/dsh-engine-mode/);
+  assert.match(update, /updates/);
+  const client = read('client.js');
+  assert.match(client, /autoUpdate/);
+  assert.match(client, /\/update/);
+  assert.match(client, /自动获取更新/);
+  assert.ok(json('package.json').scripts['test:update']);
+  assert.match(read('docs/PROTOCOL.md'), /\/engine-mode-console\/api\/update/);
+});
+
 test('all local skills have frontmatter and required scripts exist', () => {
   const expected = ['document-format-studio', 'engineering-mode', 'engineering-review', 'engineering-teams', 'git-delivery', 'workspace-memory'];
   const present = readdirSync(join(root, 'skills')).filter((name) => existsSync(join(root, 'skills', name, 'SKILL.md')));

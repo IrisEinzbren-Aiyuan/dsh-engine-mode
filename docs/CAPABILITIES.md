@@ -69,6 +69,12 @@
 - 自动打开：会话头探针挂载即轮询 `GET /teams`，首帧记录已存在小队（不弹旧队），之后发现新 `teamId`（`engine_team_create` 落盘）时自动在右侧边栏打开该小队标签；会话头同时提供「小队(N)」按钮手动打开。
 - 数据接口（只读，沿用 DSH 同源鉴权）：`GET /engine-mode-console/api/teams?sessionId=`、`GET /engine-mode-console/api/team?sessionId=&teamId=`（后者额外返回派生 `roster`、`edges`）；`lib/teams.mjs` 从 `sessionId` 解析当前会话工作区并只读 `.dsh-engine-mode/teams/<teamId>.json`，对数量/长度做上限截断、`teamId` 做校验。数据格式与原生 `engine_team_*` 一致，无需迁移。详见 [PROTOCOL.md §9](PROTOCOL.md)。
 
+### 3.3 自动从 GitHub 获取更新（v2.6.0）
+
+- 控制台「基础配置」新增「版本与更新」：显示当前版本（`GET /state` 的 `version`）与最新发布，提供「检查更新」「下载更新」与「自动获取更新」（`autoUpdate`）开关。
+- `autoUpdate=true` 时，`engine-mode-console` 插件在启动/打开控制台时检查 `IrisEinzbren-Aiyuan/dsh-engine-mode` 的 latest release，并将新版发布包下载到 `<DSH_HOME>/engine-mode/updates/<version>/` 暂存；**不覆盖运行中的插件**，重启/重载 DSH 后生效。
+- 下载仅允许 https 且 GitHub 主机白名单；未鉴权、不保存凭据；检查结果缓存 10 分钟。详见 [PROTOCOL.md §10](PROTOCOL.md)。
+
 ## 4. 典型场景
 
 ### 4.1 机械设计到图纸

@@ -49,6 +49,8 @@ test('console host registers all route handlers and removes them on disposal', (
     '/engine-mode-console/api/config',
     '/engine-mode-console/api/teams',
     '/engine-mode-console/api/team',
+    '/engine-mode-console/api/update',
+    '/engine-mode-console/api/update/download',
   ]) assert.ok(harness.routes.has(path), 'missing route ' + path)
   assert.equal(harness.routes.has('/engine-mode-console/api/learn/format'), false)
   assert.equal(harness.routes.has('/engine-mode-console/api/learn/style'), false)
@@ -80,6 +82,8 @@ test('console API stores config and scans the template folder without touching i
   assert.equal(res.data.config.intentGuard, true)
   assert.equal(res.data.config.reviewLoop, false)
   assert.equal(res.data.config.templateFolder, '')
+  assert.equal(res.data.config.autoUpdate, false)
+  assert.equal(typeof res.data.version, 'string')
   assert.deepEqual(res.data.templates, [])
 
   // Prepare a template folder with two templates plus one ignored non-template file.
@@ -112,6 +116,7 @@ test('console API stores config and scans the template folder without touching i
   assert.equal((await json('/config', { reviewLoop: 'yes' })).status, 400)
   assert.equal((await json('/config', { customInstructions: 'x'.repeat(8001) })).status, 400)
   assert.equal((await json('/config', { templateFolder: 123 })).status, 400)
+  assert.equal((await json('/config', { autoUpdate: 'yes' })).status, 400)
   assert.equal((await json('/config', { templateFolder: 'relative/path' })).status, 400)
   assert.equal((await json('/config', { templateFolder: join(home, 'does-not-exist') })).status, 400)
   const aFile = join(home, 'a-file.txt')
@@ -126,6 +131,11 @@ test('console API stores config and scans the template folder without touching i
   res = await json('/config', { templateFolder: '' })
   assert.equal(res.status, 200)
   assert.equal(res.data.config.templateFolder, '')
+
+  // autoUpdate toggles and persists as a boolean.
+  res = await json('/config', { autoUpdate: true })
+  assert.equal(res.status, 200)
+  assert.equal(res.data.config.autoUpdate, true)
 })
 
 test('client bundle registers a sidebar row and matching main page and cleans up', async () => {
