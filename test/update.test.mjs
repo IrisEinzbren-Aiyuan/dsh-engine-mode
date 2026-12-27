@@ -1,14 +1,18 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import {
   checkForUpdate,
+  classifyVersionChange,
+  cleanupStaged,
   compareVersions,
   describeStaged,
   downloadUpdateAsset,
   fetchLatestRelease,
+  installUpdate,
   parseVersion,
   pickUpdateAsset,
   readCurrentVersion,
@@ -76,7 +80,7 @@ test('checkForUpdate compares installed version against latest', async () => {
 })
 
 test('readCurrentVersion matches the package version', () => {
-  assert.equal(readCurrentVersion(), '2.7.0')
+  assert.equal(readCurrentVersion(), '2.7.1')
 })
 
 test('downloadUpdateAsset stages the package under DSH_HOME and describeStaged finds it', async (t) => {
@@ -106,3 +110,56 @@ test('downloadUpdateAsset refuses untrusted or non-https hosts', async () => {
   await assert.rejects(() => downloadUpdateAsset({ name: 'x', url: 'https://evil.example/x' }, { fetchImpl: binaryFetch(Buffer.from('x')) }), /untrusted host/)
   await assert.rejects(() => downloadUpdateAsset({ name: 'x' }, {}), /missing asset url/)
 })
+
+test('classifyVersionChange follows VerX.Y.Z rule (X=大 / Y=中 / Z=小)', () => {
+  assert.equal(classifyVersionChange('2.7.0', '3.0.0'), 'major')
+  assert.equal(classifyVersionChange('2.7.0', '2.8.0'), 'minor')
+  assert.equal(classifyVersionChange('2.7.0', '2.7.1'), 'patch')
+  assert.equal(classifyVersionChange('2.7.1', '2.7.0'), null)
+  assert.equal(classifyVersionChange('2.7.0', '2.7.0'), null)
+  assert.equal(classifyVersionChange('bad', '2.8.0'), null)
+})
+
+test('installUpdate overwrites the plugin dir and cleans staged installers/packages', async (t) => {
+  const srcDir = mkdtempSync(join(tmpdir(), 'engine-src-'))
+  const home = mkdtempSync(join(tmpdir(), 'engine-home-'))
+  const target = mkdtempSync(join(tmpdir(), 'engine-target-'))
+  const prev = process.env.DSH_HOME
+  process.env.DSH_HOME = home
+  t.after(() => {
+    if (prev === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prev
+    for (const d of [srcDir, home, target]) rmSync(d, { recursive: true, force: true })
+  })
+  writeFileSync(join(srcDir, 'client.js'), '// new build\n', 'utf8')
+  writeFileSync(join(srcDir, 'package.json'), JSON.stringify({ name: 'dsh-engine-mode', version: '2.7.1' }), 'utf8')
+  writeFileSync(join(target, 'client.js'), '// old build\n', 'utf8')
+  writeFileSync(join(target, 'stale.txt'), 'keep', 'utf8')
+  // Pre-existing old staged package that must be deleted by cleanup.
+  mkdirSync(join(home, 'engine-mode', 'updates', '0.0.1'), { recursive: true })
+  writeFileSync(join(home, 'engine-mode', 'updates', '0.0.1', 'old.tgz'), 'old', 'utf8')
+
+  const archive = join(home, 'pkg.tgz')
+  try {
+    execFileSync('tar', ['-czf', archive, '-C', srcDir, '.'], { stdio: 'ignore' })
+  } catch {
+    t.skip('tar not available on this platform')
+    return
+  }
+  const bytes = readFileSync(archive)
+  const fetchImpl = async () => ({ ok: true, status: 200, arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) })
+  const result = await installUpdate(
+    { name: 'dsh-engine-mode-2.7.1-source.tar.gz', url: 'https://github.com/IrisEinzbren-Aiyuan/dsh-engine-mode/releases/download/v2.7.1/pkg.tgz' },
+    { version: '2.7.1', pluginRoot: target, fetchImpl },
+  )
+  assert.equal(result.installed, true)
+  assert.ok(result.files >= 2)
+  assert.equal(readFileSync(join(target, 'client.js'), 'utf8'), '// new build\n')
+  assert.equal(JSON.parse(readFileSync(join(target, 'package.json'), 'utf8')).version, '2.7.1')
+  assert.equal(readFileSync(join(target, 'stale.txt'), 'utf8'), 'keep') // copy-over, not delete
+  // Installer body + old package removed.
+  assert.equal(existsSync(join(home, 'engine-mode', 'updates', '0.0.1')), false)
+  assert.deepEqual(readdirSync(updatesRoot()), [])
+  assert.ok(result.removed.length >= 1)
+})
+

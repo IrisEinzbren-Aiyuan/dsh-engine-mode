@@ -51,6 +51,7 @@ test('console host registers all route handlers and removes them on disposal', (
     '/engine-mode-console/api/team',
     '/engine-mode-console/api/update',
     '/engine-mode-console/api/update/download',
+    '/engine-mode-console/api/update/apply',
   ]) assert.ok(harness.routes.has(path), 'missing route ' + path)
   assert.equal(harness.routes.has('/engine-mode-console/api/learn/format'), false)
   assert.equal(harness.routes.has('/engine-mode-console/api/learn/style'), false)

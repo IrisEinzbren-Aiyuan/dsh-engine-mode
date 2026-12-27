@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.7.1
+
+- **修复：检测更新只下载不安装**。`lib/update.mjs` 新增 `installUpdate`：下载发布包 → `tar` 解压 → 覆盖安装到插件根目录（`pluginRoot()`）→ **自动删除安装包与旧包**（清空 `<DSH_HOME>/engine-mode/updates/`）。`lib/console.mjs` 的更新接口改为安装：`POST /update/apply`（`/update/download` 同义）；`autoUpdate=true` 时启动后台直接安装并清理。安装后重启/重载 DSH 生效。
+- **版本号规则 VerX.Y.Z**：大更新 `X+1`、中更新 `Y+1`、小更新 `Z+1`；新增 `classifyVersionChange(current, latest)`，`/update` 返回 `changeType`，控制台标注“大/中/小更新”。
+- 控制台「版本与更新」文案与按钮更新为「安装更新」；新增 `test/update.test.mjs` 覆盖分类与真实安装+清理（tar 集成）。版本提升至 2.7.1。
+
 ## 2.7.0
 
 - 新增**工作区共享「小队成员池」**（`lib/native.mjs`）：成员跨任务/小队复用，状态 `active`（活跃）/`standby`（待命）/`released`（退出），存于 `.dsh-engine-mode/members.json`。新增原生工具 `engine_member_list`、`engine_member_propose`、`engine_member_apply`、`engine_member_status`。

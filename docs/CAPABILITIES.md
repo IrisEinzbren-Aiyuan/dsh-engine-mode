@@ -73,8 +73,8 @@
 ### 3.3 自动从 GitHub 获取更新（v2.6.0）
 
 - 控制台「基础配置」新增「版本与更新」：显示当前版本（`GET /state` 的 `version`）与最新发布，提供「检查更新」「下载更新」与「自动获取更新」（`autoUpdate`）开关。
-- `autoUpdate=true` 时，`engine-mode-console` 插件在启动/打开控制台时检查 `IrisEinzbren-Aiyuan/dsh-engine-mode` 的 latest release，并将新版发布包下载到 `<DSH_HOME>/engine-mode/updates/<version>/` 暂存；**不覆盖运行中的插件**，重启/重载 DSH 后生效。
-- 下载仅允许 https 且 GitHub 主机白名单；未鉴权、不保存凭据；检查结果缓存 10 分钟。详见 [PROTOCOL.md §10](PROTOCOL.md)。
+- `autoUpdate=true` 时，`engine-mode-console` 插件在启动/打开控制台时检查 `IrisEinzbren-Aiyuan/dsh-engine-mode` 的 latest release，并**下载并安装**（覆盖插件目录）到本机插件根目录，随后**自动删除安装包与旧包**；不覆盖工作区数据，重启/重载 DSH 后生效。
+- **版本号规则 VerX.Y.Z**：大更新 `X+1`、中更新 `Y+1`、小更新 `Z+1`；`classifyVersionChange` 标注大/中/小更新。下载仅允许 https 且 GitHub 主机白名单；未鉴权、不保存凭据；检查结果缓存 10 分钟。详见 [PROTOCOL.md §10](PROTOCOL.md)。
 
 ### 3.4 小队成员池与主对话协调（v2.7.0）
 

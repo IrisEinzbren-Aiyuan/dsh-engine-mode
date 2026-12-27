@@ -213,7 +213,7 @@ window.__ModuleLoader__.load({
           const res = await apiRequest('/update' + (force ? '?force=1' : ''));
           if (!alive.current) return;
           setUpdateInfo(res);
-          if (res && res.autoUpdate && res.updateAvailable && !res.staged) void downloadUpdate();
+          if (res && res.autoUpdate && res.updateAvailable) void downloadUpdate();
         } catch (err) {
           if (alive.current) setUpdateInfo({ error: String(err && err.message ? err.message : err), current: version });
         } finally {
@@ -267,32 +267,33 @@ window.__ModuleLoader__.load({
       const templates = (data && data.templates) || [];
       const configValue = config || { intentGuard: true, reviewLoop: false, customInstructions: '', templateFolder: '', autoUpdate: false };
 
+      const UPDATE_TYPE_LABEL = { major: '大更新', minor: '中更新', patch: '小更新' };
       function renderUpdateCard() {
         const info = updateInfo || {};
         const currentVersion = info.current || version || '';
         const latest = info.latest || '';
+        const typeLabel = info.changeType && UPDATE_TYPE_LABEL[info.changeType] ? '（' + UPDATE_TYPE_LABEL[info.changeType] + '）' : '';
         let statusText = '点击“检查更新”以获取最新版本信息。';
         if (info.error) statusText = '检查失败：' + info.error;
         else if (updateBusy === 'check') statusText = '正在检查更新…';
-        else if (info.staged) statusText = '已下载 v' + info.staged.version + ' 到本机暂存，重启/重载 DSH 后生效。';
-        else if (info.updateAvailable) statusText = '发现新版本 v' + latest + '，可下载到本机暂存。';
+        else if (updateBusy === 'download') statusText = '正在下载并安装更新…';
+        else if (info.updateAvailable) statusText = '发现新版本 v' + latest + typeLabel + '，可安装（安装后重启/重载 DSH 生效）。';
         else if (latest) statusText = '已是最新版本。';
         return h('div', { className: 'em-card' },
           h('h2', null, '版本与更新'),
-          h('p', { className: 'em-desc' }, '从 GitHub 仓库 IrisEinzbren-Aiyuan/dsh-engine-mode 获取最新发布。自动获取只把发布包下载到本机暂存目录（<DSH_HOME>/engine-mode/updates/），不会覆盖正在运行的插件；重启/重载 DSH 后生效。'),
+          h('p', { className: 'em-desc' }, '从 GitHub 仓库 IrisEinzbren-Aiyuan/dsh-engine-mode 获取最新发布并安装：下载发布包 → 覆盖安装到插件目录 → 自动删除安装包与旧包；安装后重启/重载 DSH 生效。'),
           h('div', { className: 'em-meta-line' },
             h('span', null, '当前版本 ', h('strong', null, currentVersion ? 'v' + currentVersion : '未知')),
             latest ? h('span', null, '最新版本 ', h('strong', null, 'v' + latest)) : null
           ),
           h('div', { className: 'em-help', style: { marginTop: '6px' } }, statusText),
-          info.staged ? h('div', { className: 'em-help', style: { marginTop: '2px', wordBreak: 'break-all' } }, '暂存位置：' + info.staged.path) : null,
           info.htmlUrl ? h('div', { className: 'em-help', style: { marginTop: '2px' } }, h('a', { href: info.htmlUrl, target: '_blank', rel: 'noopener noreferrer' }, '打开发布页面')) : null,
           h('div', { className: 'em-actions', style: { marginTop: '12px' } },
             h('button', { type: 'button', className: 'em-btn', disabled: updateBusy !== '', onClick: function () { refreshUpdate(true); } },
               updateBusy === 'check' ? h(Spinner) : null, updateBusy === 'check' ? '检查中…' : '检查更新'
             ),
-            (info.updateAvailable && !info.staged) ? h('button', { type: 'button', className: 'em-btn em-btn-primary', disabled: updateBusy !== '', onClick: downloadUpdate },
-              updateBusy === 'download' ? h(Spinner) : null, updateBusy === 'download' ? '下载中…' : '下载更新'
+            info.updateAvailable ? h('button', { type: 'button', className: 'em-btn em-btn-primary', disabled: updateBusy !== '', onClick: downloadUpdate },
+              updateBusy === 'download' ? h(Spinner) : null, updateBusy === 'download' ? '安装中…' : '安装更新'
             ) : null
           )
         );
@@ -319,7 +320,7 @@ window.__ModuleLoader__.load({
             h('p', { className: 'em-desc' }, '配置保存在本机 <DSH_HOME>/engine-mode/config.json，作用于之后创建或重启后的工程模式会话。'),
             switchRow('em-intent-guard', '操作者意图优先', '向会话注入意图优先与关键操作拦截提示。', configValue.intentGuard, function (v) { setConfig(function (c) { return Object.assign({}, c, { intentGuard: v }); }); }),
             switchRow('em-review-loop', '循环审核', '交付前按任务书与交付物执行 engineering-review 循环，以 review_gate.js check 返回 0 为通过证据。', configValue.reviewLoop, function (v) { setConfig(function (c) { return Object.assign({}, c, { reviewLoop: v }); }); }),
-            switchRow('em-auto-update', '自动获取更新', '启动/打开控制台时自动检查并把发布包下载到本机暂存；不覆盖当前插件，重启后生效。', configValue.autoUpdate, function (v) { setConfig(function (c) { return Object.assign({}, c, { autoUpdate: v }); }); })
+            switchRow('em-auto-update', '自动获取更新', '启动/打开控制台时自动检查并安装更新（覆盖安装后重启生效），并清理安装包与旧包。', configValue.autoUpdate, function (v) { setConfig(function (c) { return Object.assign({}, c, { autoUpdate: v }); }); })
           ),
           h('div', { className: 'em-card' },
             h('h2', null, '自定义与模板'),
