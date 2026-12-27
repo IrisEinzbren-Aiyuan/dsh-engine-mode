@@ -1,18 +1,19 @@
 # Third-party runtime notices
 
-`dsh-engine-mode` is self-contained with respect to DSH plugins. It embeds the following runtime implementations instead of requiring their plugin bundles to be installed.
+`dsh-engine-mode` bundles **no third-party runtime code**.
 
-| Internal component | Upstream | Version | Declared license |
-|---|---|---:|---|
-| `runtime/modules/sw-cad` | `dsh-sw-cad` | 3.3.4 | MIT |
-| `runtime/modules/catia` | `dsh-catia-mcp` | 0.1.0 | MIT |
-| `runtime/modules/cae` | `dsh-cae-agent` | 0.2.3 | MIT; see bundled NOTICE |
-| `runtime/modules/office` | `@copylee/dsh-office` | 1.2.2 | MIT |
-| `runtime/modules/zotero` | `dsh-plugin-zotero` | 2.0.8 | MIT |
-| `runtime/research` | `lxwang98/research-writing-preset` | 1.3.3 | MIT for original composition; individual skills retain their own licenses |
+Starting from **v3.0.0** the previously embedded runtime implementations were removed:
 
-Each module includes an `ENGINE-PROVENANCE.json`. Available upstream license and notice files are preserved beside the corresponding code. Research-writing skills and their `LICENSES` directory retain upstream attribution and license boundaries. The seven license-gated extras fetched by the upstream `install-extra.ps1` are not included.
+- `runtime/modules/{sw-cad, catia, cae, office, zotero}`（SolidWorks/AutoCAD、CATIA、Abaqus/CAE、Office、Zotero 运行时）
+- `runtime/research`（research-writing 预设与 75 个科研写作技能）
+- `runtime/shared`（仅供上述模块使用的宿主 MCP 解析器）
 
-No code from `dsh-agent-teams`, Hindsight, or `dsh-purge-community` is required or loaded. Team mailboxes, workspace memory, native Git, and operator-intent rules are implemented in `lib/native.mjs`.
+The plugin now ships only original code and relies on DSH host packages (declared as peer dependencies) plus Node.js built-ins.
 
-This notice does not relicense third-party code. External applications and runtime bridges retain their own licenses and prerequisites.
+- Original code: `index.js`, `client.js`, `lib/*.mjs`, `skills/*`, `cordis.patch.yml`, `docs/*`.
+- Host packages (not bundled): `@deepseek-ai/cordis`, `@deepseek-ai/dsh-tools`, `@deepseek-ai/schemastery`, `@deepseek-ai/dsh-attachment` (provided by DSH).
+- External desktop applications (SolidWorks, AutoCAD, CATIA, Abaqus, Zotero, Office) are **not** bundled and are no longer integrated by this plugin.
+
+No code from `dsh-agent-teams`, Hindsight, or `dsh-purge-community` is required or loaded. Team mailboxes, workspace memory, squad member pool, native Git, intent interception and per-task review are implemented in `lib/native.mjs` / `lib/*.mjs`.
+
+This notice does not relicense any third-party code; any remaining peer packages retain their own licenses.

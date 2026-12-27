@@ -11,11 +11,11 @@ const json = (path) => JSON.parse(read(path));
 test('manifest is self-contained and localized metadata is valid', () => {
   const manifest = json('package.json');
   assert.equal(manifest.name, 'dsh-engine-mode');
-  assert.equal(manifest.version, '2.7.1');
+  assert.equal(manifest.version, '1.0.0');
   assert.equal(manifest.dependencies, undefined);
   assert.equal(manifest.optionalDependencies, undefined);
   assert.equal(manifest.dsh.bundle.patch, './cordis.patch.yml');
-  assert.ok(manifest.files.includes('runtime'));
+  assert.ok(!manifest.files.includes('runtime'));
   for (const locale of ['en', 'zh']) {
     const data = json(`locale/${locale}.json`);
     assert.ok(data.meta.title);
@@ -29,42 +29,23 @@ test('manifest is self-contained and localized metadata is valid', () => {
   }
 });
 
-test('preset loads only embedded capability modules and native core', () => {
+test('preset is self-contained and free of third-party runtime', () => {
   const patch = read('cordis.patch.yml');
-  for (const expected of [
-    "name: './runtime/modules/sw-cad/lib/index.js'",
-    "name: './runtime/modules/catia/lib/index.js'",
-    "name: './runtime/modules/cae/lib/index.js'",
-    "name: './runtime/modules/office/lib/index.js'",
-    "name: './runtime/modules/zotero/lib/index.js'",
-    "name: 'dsh-engine-mode'", 'engine_team_create', 'engine_memory_search',
-    'engine_git', "'runtime', 'research'", "'runtime', 'modules', 'sw-cad', 'skills'",
-  ]) assert.ok(patch.includes(expected), `missing ${expected}`);
-  for (const forbidden of ['@local/dsh-preset-research-writing/package.json', '@vectorize-io/hindsight-coding-agents', "name: 'dsh-agent-teams'", 'dsh-purge 在 Host']) {
-    assert.ok(!patch.includes(forbidden), `external runtime reference remains: ${forbidden}`);
+  for (const expected of ["name: 'dsh-engine-mode'", 'engine_team_create', 'engine_memory_search', 'engine_git']) {
+    assert.ok(patch.includes(expected), `missing ${expected}`);
+  }
+  for (const gone of [
+    'runtime/modules', 'runtime/research', "'runtime', 'research'", "'runtime', 'modules', 'sw-cad', 'skills'",
+    'engine-native-sw-cad', 'engine-native-catia', 'engine-native-cae', 'engine-native-office', 'engine-native-zotero',
+    'dsh-sw-cad', 'dsh-catia-mcp', 'dsh-cae-agent', 'copylee-office', 'dsh-plugin-zotero',
+    'research-writing', '@local/dsh-preset-research-writing/package.json', '@vectorize-io/hindsight-coding-agents', "name: 'dsh-agent-teams'",
+  ]) {
+    assert.ok(!patch.includes(gone), `third-party runtime reference remains: ${gone}`);
   }
 });
 
-test('embedded modules and research skills are physically present', () => {
-  const modules = join(root, 'runtime', 'modules');
-  assert.deepEqual(readdirSync(modules).sort(), ['cae', 'catia', 'office', 'sw-cad', 'zotero']);
-  for (const name of readdirSync(modules)) {
-    const provenance = json(`runtime/modules/${name}/ENGINE-PROVENANCE.json`);
-    assert.ok(provenance.version);
-    assert.ok(provenance.license);
-  }
-  const skills = join(root, 'runtime', 'research', 'presets', 'research-writing', 'skills');
-  const count = readdirSync(skills).filter((name) => existsSync(join(skills, name, 'SKILL.md'))).length;
-  assert.equal(count, 75);
-  assert.ok(existsSync(join(root, 'runtime', 'research', 'LICENSE')));
-});
-
-test('embedded modules are Host-only and never advertise missing client bundles', () => {
-  const modules = join(root, 'runtime', 'modules');
-  for (const name of readdirSync(modules)) {
-    const manifest = json(`runtime/modules/${name}/package.json`);
-    assert.equal(manifest.dsh?.client, undefined, `${name} must not declare dsh.client`);
-  }
+test('third-party runtime and research skills have been removed', () => {
+  assert.equal(existsSync(join(root, 'runtime')), false);
 });
 
 test('console registers a web client sidebar entry and host API routes', () => {
@@ -143,7 +124,7 @@ test('engine-mode ships the workspace squad member pool and coordinator rules', 
 });
 
 test('all local skills have frontmatter and required scripts exist', () => {
-  const expected = ['document-format-studio', 'engineering-mode', 'engineering-review', 'engineering-teams', 'git-delivery', 'workspace-memory'];
+  const expected = ['engineering-mode', 'engineering-review', 'engineering-teams', 'git-delivery', 'workspace-memory'];
   const present = readdirSync(join(root, 'skills')).filter((name) => existsSync(join(root, 'skills', name, 'SKILL.md')));
   assert.deepEqual(present.sort(), expected.sort());
   for (const skill of expected) {

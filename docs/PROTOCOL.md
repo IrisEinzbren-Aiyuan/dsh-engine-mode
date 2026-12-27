@@ -26,19 +26,8 @@
 
 `cordis.patch.yml` 使用 Cordis Loader 方言：
 
-- 非 `insert` 行按 `id` 覆盖已有行。本插件将旧的外部 `dsh-sw-cad`、`dsh-catia-mcp`、`dsh-cae-agent`、`copylee-office`、`dsh-plugin-zotero` 行设为 `disabled: true`，防止同名工具重复注册。旧行不存在时由 Loader 跳过。
-- `insert` 行加载五个内置 Host 模块和一个 Agent 预设：
-
-| Loader row id | 模块 |
-|---|---|
-| `engine-native-sw-cad` | `runtime/modules/sw-cad/lib/index.js` |
-| `engine-native-catia` | `runtime/modules/catia/lib/index.js` |
-| `engine-native-cae` | `runtime/modules/cae/lib/index.js` |
-| `engine-native-office` | `runtime/modules/office/lib/index.js` |
-| `engine-native-zotero` | `runtime/modules/zotero/lib/index.js` |
-| `preset-engine-mode` | 工程模式 Agent 声明 |
-
-相对模块路径锚定在补丁文件所在目录，不依赖 profile 的其他插件。
+- `insert` 行仅加载 `engine-mode-console`（控制台 Host API）与 `engine-mode` Agent 预设；**不加载任何第三方运行时模块**。
+- 相对模块路径锚定在补丁文件所在目录，不依赖 profile 的其他插件。
 
 ### 1.3 Agent 预设协议
 
@@ -64,9 +53,7 @@ config:
 预设组合 DSH 核心工具：文件、搜索、shell、技能、计划、压缩、子代理、待办、Web、文档、目标。技能目录来自：
 
 1. 本包 `skills/`
-2. 本包 `runtime/research/presets/research-writing/skills/`
-3. 本包 `runtime/modules/sw-cad/skills/`
-4. `@deepseek-ai/dsh-agent-preset/skills/`
+2. `@deepseek-ai/dsh-agent-preset/skills/`
 
 ### 1.4 原生 Host 插件协议
 
@@ -261,7 +248,7 @@ export function apply(ctx) { applyNative(ctx, defineTool) }
 {
   "schemaVersion": 1,
   "members": [
-    { "name": "cad", "role": "SolidWorks 建模", "description": "...", "status": "active", "createdAt": "ISO-8601", "updatedAt": "ISO-8601", "lastTaskId": "task-01" }
+    { "name": "cad", "role": "建模", "description": "...", "status": "active", "createdAt": "ISO-8601", "updatedAt": "ISO-8601", "lastTaskId": "task-01" }
   ],
   "updatedAt": "ISO-8601"
 }
@@ -271,38 +258,7 @@ export function apply(ctx) { applyNative(ctx, defineTool) }
 
 ## 4. 内置外部接口
 
-### 4.1 SolidWorks / AutoCAD MCP
-
-- `autocad`：stdio MCP，`serverName=autocad`，入口 `search_tools` / `call_tool`，搜索式发现。
-- `solidworks`：stdio MCP，`serverName=solidworks`，入口 `sw_search_tools` / `sw_describe_tool` / `sw_call_tool`。
-- 首次缺上游服务器时由 `runtime/modules/sw-cad/bootstrap.ps1` 按其钉死版本安装。
-
-### 4.2 CATIA MCP
-
-- `serverName=catia`，stdio，命令为 `~/.dsh/catia-v5-mcp-server/.venv/Scripts/python.exe -m catia_mcp`。
-- 模型工具命名空间：`mcp__catia__*`，另暴露 `catia_connect` / `catia_diagnose` 等入口。
-- CATIA 未安装或未连接是可诊断状态，不导致 DSH 启动失败。
-
-### 4.3 Abaqus/CAE
-
-- 原生工具 `abaqus_*` 直连本机 TCP socket bridge，默认 `127.0.0.1:48152`。
-- 档位：
-  - 只读：`abaqus_ping`、`abaqus_get_model_info`、`abaqus_list_jobs`、`abaqus_monitor_job`、`abaqus_inspect_odb`、`abaqus_capture_viewport`。
-  - 受控写：几何、材料、截面、分析步、载荷、边界、场、接触、网格、作业、结果导出。
-  - 兜底：`abaqus_run_python`（需确认）。
-- 桥接脚本：`runtime/modules/cae/bridge/cae_bridge_plugin.py`。
-
-### 4.4 Zotero
-
-- Host 工具通过本地 Zotero API 与集成 MCP 桥工作。
-- 默认只读，`writeEnabled=false`；写路径受本地配置和审批控制。
-- 工具包括检索/研究/证据/知识/笔记/注释/写入状态等业务入口，不直接重复暴露底层 MCP 全目录。
-
-### 4.5 Office
-
-- Host 工具注册 `office_open`、`office_status`、`office_read`、`office_edit`、`office_render`、`office_save`、`office_close`、`office_help`。
-- 通过 `runtime/modules/office/helper/OfficeHelper.cs` 编译的本地 helper 与 Office/WPS COM 交互。
-- 每次编辑是 JSON 命令；不依赖 Node 第三方包，首次编译约 1 秒并缓存。
+v3.0.0 起不再提供外部接口：CAD（SolidWorks/AutoCAD）、CATIA、Abaqus/CAE、Zotero、Office 运行时均已移除。
 
 ## 5. 技能与脚本协议
 
@@ -324,16 +280,7 @@ description: ...
 ## 6. 兼容与迁移
 
 - 基准 DSH：`>=0.2.2-rc.2`，Node `>=22.19.0`。
-- 从 v1.x 升级到 v2.0.0：
-  - 移除对其他 DSH 插件的运行时依赖。
-  - 原 `@local/dsh-preset-research-writing`、`dsh-sw-cad`、Hindsight 依赖改为 `runtime/` 内嵌资源。
-  - Agent Teams 的 `dag_*` 与 Hindsight tools 被原生 `engine_team_*` / `engine_memory_*` 取代。
-  - 原有五个外部 CAD/CAE/Office/Zotero 插件行会被禁用；功能由内置模块提供。
-- 已有工作区 `.dsh-engine-mode/review`、格式和风格 JSON 无需迁移。
-- 从 v2.0.x 升级到 v2.1.0：新增边栏控制台（`client.js`）与 Host API（`lib/console.mjs`）；客制化数据位于 `<DSH_HOME>/engine-mode/`，不迁移旧工作区审核、格式与风格 JSON。
-- 从 v2.1.x 升级到 v2.2.0：模板上传支持 `.pdf`；配置新增 `reviewLoop`（循环审核开关，缺省 `false`），旧 `config.json` 缺少该字段时按 `false` 处理。
-- 从 v2.2.x 升级到 v2.3.0：模板蒸馏可选使用默认 DSH 模型（`useModel:true`，结果写入档案 `modelDistillation`）；新增 `engine_ref` 与各工具 `refs` 数据链；工程模式人设注入“任何潜在分歧/歧义必须先提问并等待回复”规则。
-- 从 v2.3.x 升级到 v2.4.0：移除模板蒸馏与文风蒸馏（`/learn/*`、`/delete`、`modelDistillation`、`formats/`、`styles/`、`profile:` ref、`docx_profile.py` / `pdf_profile.py` / `style_profile.py`）；新增 `templateFolder` 配置与模板文件夹扫描，`GET /state` 返回 `templates`。旧 `engine-mode/formats|styles` 数据不再使用，可自行清理。
+- 本版本为 **1.0.0 首个版本**，无历史迁移项；工作区 `.dsh-engine-mode/`（teams/memory/review/members）如存在旧数据可直接沿用或自行清理。
 
 ## 7. 错误与证据约定
 
