@@ -17,3 +17,7 @@ The plugin now ships only original code and relies on DSH host packages (declare
 No code from `dsh-agent-teams`, Hindsight, or `dsh-purge-community` is required or loaded. Team mailboxes, workspace memory, squad member pool, native Git, intent interception and per-task review are implemented in `lib/native.mjs` / `lib/*.mjs`.
 
 This notice does not relicense any third-party code; any remaining peer packages retain their own licenses.
+
+## Native capability adapters (v1.1.0)
+
+`lib/capabilities/{zotero,office,cad,cae}.mjs` and `lib/abaqus/abaqus_bridge.py` are **first-party original code** authored for this plugin. They use only Node.js built-ins and Windows system facilities (COM via PowerShell, local TCP sockets, Zotero's local HTTP API). They do **not** bundle or depend on any third-party runtime packages. They drive separately-installed desktop applications (SolidWorks/AutoCAD, Abaqus, Microsoft Office/WPS, Zotero); those applications are not bundled and retain their own licences.

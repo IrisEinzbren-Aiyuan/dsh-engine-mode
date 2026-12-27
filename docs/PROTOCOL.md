@@ -256,9 +256,16 @@ export function apply(ctx) { applyNative(ctx, defineTool) }
 
 写入采用同目录临时文件 + rename 原子替换。`status` 为 `active` / `standby` / `released`。
 
-## 4. 内置外部接口
+## 4. 原生能力适配器（CAD / CAE / Office / Zotero）
 
-v3.0.0 起不再提供外部接口：CAD（SolidWorks/AutoCAD）、CATIA、Abaqus/CAE、Zotero、Office 运行时均已移除。
+v1.1.0 起以**本包原创代码**提供，均为 `lib/capabilities/*`，仅用 Node 内置模块 + Windows 系统组件：
+
+- **Zotero（`lib/capabilities/zotero.mjs`）**：纯 `fetch` 访问本机 API（默认 `http://127.0.0.1:23119/api`，可用 `ZOTERO_BASE_URL` 覆盖）。工具：`zotero_ping/collections/search/item/children/export`（只读默认）。
+- **Office（`lib/capabilities/office.mjs`）**：Node 生成 PowerShell 脚本调用 `New-Object -ComObject Word/Excel/PowerPoint.Application`，结果 JSON 回传。工具：`office_status/read/render/edit`（edit 需 `approve`）。仅 win32 + 已装 Office 可用。
+- **CAD（`lib/capabilities/cad.mjs`）**：PowerShell COM 驱动 SolidWorks(`SldWorks.Application`) / AutoCAD(`AutoCAD.Application`)。工具：`cad_probe`、`cad_run`（有界 op：open/entity_count/mass_properties/save_as，`save_as` 需 `approve`）、`cad_help`。
+- **CAE（`lib/capabilities/cae.mjs` + `lib/abaqus/abaqus_bridge.py`）**：Node TCP 客户端 ↔ 本包原创 Abaqus Python 桥（默认 `127.0.0.1:48152`，可用 `CAE_HOST/CAE_PORT` 覆盖）。工具：`cae_ping/model_info/run/submit/status/odb`（run/submit 需 `approve`）。
+
+安全：仅访问 localhost / 本机 COM / 本机 socket；写/提交/运行需确认；软件或桥不可达时返回 `BLOCKED`，不伪装成功；不保存凭据。
 
 ## 5. 技能与脚本协议
 
@@ -274,6 +281,7 @@ description: ...
 脚本 CLI：
 
 - `engineering-review/scripts/review_gate.js enable|status|disable|submit|result|check`
+- `research-writing`：原创技能（`skills/research-writing/SKILL.md` + `references/`），描述选题→检索→精读→综述→写作→引用→投稿流水线与证据规则。
 
 共同约定：Node.js（ESM）实现、UTF-8、JSON 到 stdout；错误 JSON 到 stdout；退出码 `0` 成功，`1` 业务不通过（审核 check 不通过），`2` 输入或运行错误。
 
@@ -281,6 +289,7 @@ description: ...
 
 - 基准 DSH：`>=0.2.2-rc.2`，Node `>=22.19.0`。
 - 本版本为 **1.0.0 首个版本**，无历史迁移项；工作区 `.dsh-engine-mode/`（teams/memory/review/members）如存在旧数据可直接沿用或自行清理。
+- v1.1.0：新增原生 CAD/CAE/Office/Zotero 适配器与 `research-writing` 技能（零第三方依赖）；无需迁移。
 
 ## 7. 错误与证据约定
 

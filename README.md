@@ -1,6 +1,6 @@
 # dsh-engine-mode · 工程模式
 
-**面向 DeepSeek Harness 的自包含工程 Agent 插件：把原生小队协作（共享成员池）、小队可视化、跨对话记忆、本地 Git、按任务审核、控制台与 GitHub 自动更新组织在一个预设里。**
+**面向 DeepSeek Harness 的自包含工程 Agent 插件：把原生小队协作（共享成员池）、小队可视化、跨对话记忆、本地 Git、按任务审核、控制台与 GitHub 自动更新组织在一个预设里，并以源生代码提供 CAD/CAE/Office/Zotero/科研写作适配。**
 
 `dsh-engine-mode` 是 DeepSeek Harness（DSH）的插件与 Agent 预设，预设 ID 为 `engine-mode`，显示名 **工程模式**。安装后新建会话并选择“工程模式”即可使用。
 
@@ -8,7 +8,7 @@
 |---|---|
 | 插件名 | `dsh-engine-mode` |
 | 预设 | `engine-mode` / 工程模式 |
-| 版本 | 1.0.0 |
+| 版本 | 1.1.0 |
 | 宿主要求 | DSH ≥ 0.2.2-rc.2，Node ≥ 22.19.0 |
 | 平台 | Windows（`win32`） |
 | 许可 | 原创代码 MIT；内嵌第三方组件保留各自许可 |
@@ -16,6 +16,10 @@
 详细文档：[能力说明](./docs/CAPABILITIES.md) · [协议参考](./docs/PROTOCOL.md) · [第三方归属](./THIRD_PARTY_NOTICES.md)
 
 ![工程模式工作流示意](./docs/preview.svg)
+
+## 版本亮点（v1.1.0）
+
+- **以源生代码复刻五类能力**（零第三方依赖）：原生 **Zotero**（本机 API）、**Office**（PowerShell COM）、**CAD**（COM 驱动 SolidWorks/AutoCAD）、**CAE**（Abaqus 本机 socket 桥 `lib/abaqus/abaqus_bridge.py`）适配器，以及原创 **科研写作** 技能（`skills/research-writing`）。适配器仅用 Node 内置模块 + Windows 系统组件；软件/桥不可达时报 `BLOCKED`，写/提交/运行需确认。
 
 ## 版本亮点（v1.0.0）
 
@@ -53,6 +57,16 @@
 | 跨对话记忆 | 原生 `engine_memory_write/search/read` | 同一工作区 `.dsh-engine-mode/memory/`；默认紧凑 `ref`/摘要，`detail:"full"` 取详细 |
 | 本地 Git | 原生 `engine_git` | `status/diff/log/init/checkpoint`；写操作需 `approve:true`；不暴露 push/reset/rebase |
 | 工具数据链 | 原生 `engine_ref` + 各工具 `refs` | `memory:`/`artifact:`/`team:`/`review:` refs，按需摘要或完整 |
+
+### 工程与写作（原生适配器）
+
+| 能力 | 入口 | 说明 |
+|---|---|---|
+| Zotero 文献 | 原生 `zotero_*`（本机 API） | 检索/条目/笔记附件/导出 bibtex；只读默认 |
+| Office | 原生 `office_*`（PowerShell COM） | Word/Excel/PPT 读取、受控编辑、导出 PDF |
+| CAD | 原生 `cad_probe/cad_run`（COM） | 驱动 SolidWorks/AutoCAD，读回几何/实体 |
+| CAE | 原生 `cae_*` + `lib/abaqus/abaqus_bridge.py` | Abaqus 模型/作业/ODB |
+| 科研写作 | `research-writing` 技能 + `zotero_*` | 选题→…→投稿，证据可溯源 |
 
 ### 维护
 

@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Engineering mode",
-    "description": "Self-contained DSH engineering agent: native team coordination with a shared squad member pool, workspace cross-conversation memory, Git, intent interception, per-task review, and GitHub auto-update. No other DSH plugin or npm dependency is required. Create a new session and choose Engineering mode. Review is off by default and can be enabled per task. Verify real engineering results and evidence; AI-detector outcomes are not guaranteed. A sidebar console adjusts configuration (behavior switches, custom guidance, paper template folder, and version/update) with a single save.",
+    "description": "Self-contained DSH engineering agent: native team coordination (shared squad member pool), first-party CAD/Office/Zotero adapters, an Abaqus CAE bridge, and a research-writing skill, plus workspace cross-conversation memory, Git, intent interception, per-task review, and GitHub auto-update. No other DSH plugin or npm dependency is required. Create a new session and choose Engineering mode. The CAD/Office/CAE/Zotero adapters drive locally installed desktop apps via COM/socket/local API; when an app or bridge is unavailable the tools report BLOCKED. Review is off by default and can be enabled per task. Verify real results and evidence; AI-detector outcomes are not guaranteed. A sidebar console adjusts configuration with a single save.",
     "detail": "docs/DETAIL.md"
   }
 }

@@ -8,11 +8,11 @@
 
 - 不要求安装其他 DSH 插件。
 - `package.json` 没有普通 `dependencies`。
-- 不随包分发任何第三方运行时（v3.0.0 起已移除 `runtime/` 的 CAD/CAE/Office/Zotero 运行时与 75 个科研技能）。
+- 以**原生自研代码**提供 CAD/CAE/Office/Zotero/科研写作适配（Windows COM / 本机 socket / Zotero 本机 API），不随包分发任何第三方运行时。
 - 小队、成员池、可视化、工作区记忆、意图拦截、Git 与更新由本插件原生代码提供。
 - 只使用 DSH 宿主提供的核心 peer 服务（工具注册、提示词、工作目录、Schemastery 等）。
 
-它**不使用** SolidWorks、AutoCAD、CATIA、Abaqus、Zotero 或 Office 等外部软件（相关运行时已移除）。
+它**驱动**本机已安装的 SolidWorks/AutoCAD（COM）、Abaqus（本机 socket 桥）、Office（COM）与 Zotero（本机 API）；未安装对应软件时相关工具返回 `BLOCKED`，不伪装成功。
 
 ## 2. 能力矩阵
 
@@ -24,6 +24,11 @@
 | 小队成员池 | 工作区共享成员池（活跃/待命，跨任务复用）；已有可用成员则禁止新建、无可用才新建；主对话只分发与汇报 | 原生 `engine_member_list/propose/apply/status` + 预设人设规则 | 成员状态、复用/待命、最终成果汇报 |
 | 跨对话记忆 | 在同一工作区保存和检索项目决策、约定、风险、待办；默认返回紧凑 `ref` 摘要，可带 `refs` 关联其他工具数据 | `engine_memory_*` | 记忆记录 ID、ref、更新时间、当前证据复核 |
 | 论文模板套用 | 从操作者指定的模板文件夹中匹配最合适的模板，复制副本作为基础稿（不修改原模板）；存在多个候选无法确定时先询问 | 控制台「自定义与模板」+ 文件工具 | 匹配的模板、复制的副本 |
+| Zotero 文献库 | 检索/条目/笔记附件/导出引用（只读默认，写受控） | 原生 `zotero_*`（本机 API） | 条目 key、原文位置、bibtex |
+| Office | Word/Excel/PowerPoint 读取、受控编辑、导出 PDF 复核 | 原生 `office_*`（PowerShell COM） | 读回文本/单元格、PDF 输出 |
+| CAD | 探测并驱动 SolidWorks/AutoCAD：打开/读回/保存 | 原生 `cad_probe/cad_run`（COM） | 几何质量属性、实体数、文件回读 |
+| CAE | Abaqus 模型/作业/ODB 通过本机桥 | 原生 `cae_*` + `lib/abaqus/abaqus_bridge.py` | `cae_ping`、作业状态、ODB 步/帧 |
+| 科研写作 | 选题→检索→精读→综述→写作→引用→投稿 | `research-writing` 技能 + `zotero_*` 取证 | 证据表、可溯源引用 |
 | 本地 Git | 状态、差异、日志、初始化、明确授权的检查点；checkpoint 可直接引用 artifact refs | `engine_git` | 命令输出、提交结果 |
 | 工具数据链 | 以统一 ref 串联小队、记忆、审核、模板档案与 Git；`engine_ref` 默认返回摘要、按需取完整内容 | `engine_ref` + 各工具 `refs`（`lib/native.mjs`） | ref 解析结果、紧凑摘要、按需完整记录 |
 | 循环审核 | 按任务单独开启，绑定任务书和交付物，审查、修改、复审直至通过 | `engineering-review` + `review_gate.js` | 轮次、任务书/交付物 SHA-256、批准门禁 |
@@ -79,17 +84,24 @@
 
 ## 4. 典型场景
 
-### 4.1 机械设计到图纸
+### 4.1 机械设计到图纸（原生 CAD）
 
-已移除（v3.0.0 起不再提供 CAD/CAE/Office/Zotero/科研写作能力；见 §1）。
+1. `cad_probe` 确认 SolidWorks/AutoCAD 可用。
+2. `cad_run` 打开模型/图纸并读回（质量属性 / 实体数）。
+3. 需要时 `engine_git` 在批准后提交检查点。
 
-### 4.2 CAE 分析
+### 4.2 CAE 分析（原生 CAE 桥）
 
-已移除（同上）。
+1. 在 Abaqus 内核运行 `lib/abaqus/abaqus_bridge.py`。
+2. `cae_ping` → `cae_model_info` 读取模型。
+3. `cae_run`（approve）建立材料/网格/分析步。
+4. `cae_submit` 提交作业，`cae_status` / `cae_odb` 查看状态与 ODB。
 
-### 4.3 文献到论文
+### 4.3 文献到论文（原生 Zotero + 科研写作）
 
-已移除（同上）。
+1. `zotero_search` / `zotero_item` 取真实文献与元数据，`zotero_export` 导出 bibtex。
+2. 加载 `research-writing` 走证据表→综述→写作→引用。
+3. `office_*` 排版并 `office_render` 导出 PDF 复核。
 
 ### 4.4 复杂小队任务
 
@@ -104,8 +116,12 @@
 | 外部组件 | 用途 | 检测/失败表现 |
 |---|---|---|
 | Git（可选） | 原生版本管理 | `engine_git status` 报命令不存在 |
+| SolidWorks/AutoCAD（按需） | 原生 CAD 适配 | `cad_probe` 报不可用 |
+| Abaqus（按需） | 原生 CAE 桥 | `cae_ping` 报连接失败/超时 |
+| Office 或 WPS（按需） | 原生 Office 适配 | `office_status` 报不可用 |
+| Zotero 7（按需） | 原生文献库 | `zotero_ping` 报不可达 |
 
-v3.0.0 起不再需要任何 CAD/CAE/Office/Zotero/科研运行时或外部桌面软件。
+原生适配器不随包分发；对应软件需操作者自行安装，无需任何第三方 npm 包。
 
 ## 6. 安全与边界
 
@@ -134,4 +150,4 @@ DSH → **插件 → 添加插件** → 选择插件目录或发行包 → 启�
 
 ## 8. 许可证
 
-本包原创代码 MIT。v3.0.0 起不再随包分发第三方运行时；见 `THIRD_PARTY_NOTICES.md`。
+本包原创代码 MIT。v1.1.0 起的 CAD/CAE/Office/Zotero 适配器与 Abaqus 桥（`lib/abaqus/abaqus_bridge.py`）均为本包原创；不随包分发第三方运行时。见 `THIRD_PARTY_NOTICES.md`。

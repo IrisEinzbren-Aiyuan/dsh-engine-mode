@@ -11,7 +11,7 @@ const json = (path) => JSON.parse(read(path));
 test('manifest is self-contained and localized metadata is valid', () => {
   const manifest = json('package.json');
   assert.equal(manifest.name, 'dsh-engine-mode');
-  assert.equal(manifest.version, '1.0.0');
+  assert.equal(manifest.version, '1.1.0');
   assert.equal(manifest.dependencies, undefined);
   assert.equal(manifest.optionalDependencies, undefined);
   assert.equal(manifest.dsh.bundle.patch, './cordis.patch.yml');
@@ -38,7 +38,7 @@ test('preset is self-contained and free of third-party runtime', () => {
     'runtime/modules', 'runtime/research', "'runtime', 'research'", "'runtime', 'modules', 'sw-cad', 'skills'",
     'engine-native-sw-cad', 'engine-native-catia', 'engine-native-cae', 'engine-native-office', 'engine-native-zotero',
     'dsh-sw-cad', 'dsh-catia-mcp', 'dsh-cae-agent', 'copylee-office', 'dsh-plugin-zotero',
-    'research-writing', '@local/dsh-preset-research-writing/package.json', '@vectorize-io/hindsight-coding-agents', "name: 'dsh-agent-teams'",
+    '@local/dsh-preset-research-writing/package.json', '@vectorize-io/hindsight-coding-agents', "name: 'dsh-agent-teams'",
   ]) {
     assert.ok(!patch.includes(gone), `third-party runtime reference remains: ${gone}`);
   }
@@ -124,7 +124,7 @@ test('engine-mode ships the workspace squad member pool and coordinator rules', 
 });
 
 test('all local skills have frontmatter and required scripts exist', () => {
-  const expected = ['engineering-mode', 'engineering-review', 'engineering-teams', 'git-delivery', 'workspace-memory'];
+  const expected = ['engineering-mode', 'engineering-review', 'engineering-teams', 'git-delivery', 'workspace-memory', 'research-writing'];
   const present = readdirSync(join(root, 'skills')).filter((name) => existsSync(join(root, 'skills', name, 'SKILL.md')));
   assert.deepEqual(present.sort(), expected.sort());
   for (const skill of expected) {
