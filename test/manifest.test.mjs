@@ -11,7 +11,7 @@ const json = (path) => JSON.parse(read(path));
 test('manifest is self-contained and localized metadata is valid', () => {
   const manifest = json('package.json');
   assert.equal(manifest.name, 'dsh-engine-mode');
-  assert.equal(manifest.version, '1.1.0');
+  assert.equal(manifest.version, '1.2.0');
   assert.equal(manifest.dependencies, undefined);
   assert.equal(manifest.optionalDependencies, undefined);
   assert.equal(manifest.dsh.bundle.patch, './cordis.patch.yml');

@@ -7,6 +7,7 @@ import { psQuote, buildStatusScript, buildReadScript, buildRenderScript, buildEd
 import { validateCadOps, buildCadRunScript, buildCadProbeScript, applyCad, CAD_OPS } from '../lib/capabilities/cad.mjs'
 import { encodeRequest, decodeResponse, applyCae, resolveCaeOptions } from '../lib/capabilities/cae.mjs'
 import { applyCapabilities } from '../lib/capabilities/index.mjs'
+import { normalizeConfig } from '../lib/customization.mjs'
 
 function makeCtx() {
   const tools = []
@@ -144,4 +145,12 @@ test('aggregate applyCapabilities registers 20 first-party tools', () => {
   const all = names(ctx)
   assert.equal(all.length, 20)
   for (const expected of ['zotero_ping', 'office_status', 'cad_probe', 'cae_ping']) assert.ok(all.includes(expected), `missing ${expected}`)
+})
+
+test('config: reviewStrictness defaults to 2 and clamps to 1-4', () => {
+  assert.equal(normalizeConfig(null).reviewStrictness, 2)
+  assert.equal(normalizeConfig({ reviewStrictness: 4 }).reviewStrictness, 4)
+  assert.equal(normalizeConfig({ reviewStrictness: 99 }).reviewStrictness, 4)
+  assert.equal(normalizeConfig({ reviewStrictness: 0 }).reviewStrictness, 1)
+  assert.equal(normalizeConfig({ reviewStrictness: 'x' }).reviewStrictness, 2)
 })

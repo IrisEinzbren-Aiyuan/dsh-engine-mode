@@ -1,6 +1,6 @@
 {
   "name": "dsh-engine-mode",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "Self-contained DSH engineering agent: native team coordination (shared squad member pool), first-party CAD/Office/Zotero adapters, an Abaqus CAE bridge, a research-writing skill, workspace memory, Git, per-task review, and GitHub auto-update. No third-party runtime.",
   "type": "module",

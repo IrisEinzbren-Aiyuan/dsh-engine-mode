@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+
+- **循环审核严格程度可调（4 档）**：新增配置 `reviewStrictness`（1 宽松 / 2 标准 / 3 严格 / 4 极严）。控制台「行为开关」新增下拉；`lib/customization.mjs` 归一化并 clamp；`/config` 校验 1–4 整数；`lib/native.mjs` 按档位注入提示词并让 `review_gate.js enable --strictness` 生效；`review_gate.js` 对高严格档强制最少角色数与最少复审轮次（3=≥2/≥2，4=≥3/≥3）。
+- 移除 README「兼容性说明」旧版本说明与「许可证与致谢」第三方运行时说明两行；新增测试覆盖严格档角色/轮次约束与配置归一化。
+
 ## 1.1.0
 
 - **以源生代码复刻五类能力**（零第三方依赖、无 `runtime/` 目录）：新增 `lib/capabilities/` 原生适配器——`zotero.mjs`（Zotero 本机 API）、`office.mjs`（PowerShell COM）、`cad.mjs`（COM 驱动 SolidWorks/AutoCAD）、`cae.mjs` + `lib/abaqus/abaqus_bridge.py`（Abaqus 本机 socket 桥）；新增原创 `skills/research-writing` 技能。共 20 个工具：`zotero_*`(6)、`office_*`(5)、`cad_*`(3)、`cae_*`(6)。

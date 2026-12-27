@@ -329,6 +329,7 @@ description: ...
   "version": 1,
   "intentGuard": true,
   "reviewLoop": false,
+  "reviewStrictness": 2,
   "customInstructions": "",
   "templateFolder": "",
   "autoUpdate": false
@@ -337,6 +338,7 @@ description: ...
 
 - `intentGuard`：是否注入 `dsh-engine-mode.native-intent` 原生系统提示词段。
 - `reviewLoop`：循环审核总开关，默认 `false`；为 `true` 时 `lib/native.mjs` 把循环审核要求注入 `dsh-engine-mode.customization` 系统提示词段，要求新建/重启后的工程模式会话在交付前执行 `engineering-review` 循环并以 `review_gate.js check` 返回 0 为通过证据。具体门禁仍保存在工作区 `.dsh-engine-mode/review/<taskId>.json`。
+- `reviewStrictness`：循环审核严格程度 1–4（默认 2）。写入系统提示词，并作为 `review_gate.js enable --strictness` 的取值；3 档要求 ≥2 个审查角色、≥2 轮方可批准，4 档要求 ≥3 个角色、≥3 轮。
 - `customInstructions`：最多 8000 字符；追加到工程模式系统提示词。
 - `templateFolder`：论文模板文件夹**绝对路径**，空串表示不使用；非空时必须是已存在的目录（`POST /config` 校验）。`lib/native.mjs` 会把该路径与当前扫描到的模板清单注入系统提示词，指导会话自动匹配并复制副本套用，不修改模板原文件。
 - `autoUpdate`：是否自动从 GitHub 仓库获取更新，默认 `false`。为 `true` 时，`engine-mode-console` 插件启动与控制台打开时会检查 `IrisEinzbren-Aiyuan/dsh-engine-mode` 的 latest release，发现新版本即**下载并安装**（覆盖插件目录）并清理安装包与旧包；需重启/重载 DSH 后生效（详见 §10）。
@@ -349,7 +351,7 @@ description: ...
 | 方法与路径 | 请求体 | 响应/说明 |
 |---|---|---|
 | `GET /state` | — | `{ ok, version, config, templates }`；`version` 为当前插件版本；`config` 见 8.4；`templates` 为模板文件夹内文档模板清单（`name, path, ext, size, modifiedAt`） |
-| `POST /config` | 任意配置字段子集（`intentGuard` / `reviewLoop` / `customInstructions` / `templateFolder` / `autoUpdate`） | 校验并原子写入 `config.json`；`templateFolder` 非空时必须是绝对且存在的目录；`autoUpdate` 必须是布尔值；返回 `{ ok, config }` |
+| `POST /config` | 任意配置字段子集（`intentGuard` / `reviewLoop` / `reviewStrictness` / `customInstructions` / `templateFolder` / `autoUpdate`） | 校验并原子写入 `config.json`；`templateFolder` 非空时必须是绝对且存在的目录；`autoUpdate` 必须是布尔值；`reviewStrictness` 必须是 1–4 整数；返回 `{ ok, config }` |
 | `GET /engine-mode-console/api/update` | — | 检查 GitHub latest release 并与当前版本比较：`{ ok, current, latest, tag, updateAvailable, changeType, htmlUrl, notes, autoUpdate, checkedAt, error }`；缓存 10 分钟，`?force=1` 强制刷新（见 §10） |
 | `POST /engine-mode-console/api/update/apply` | — | 下载并**安装** latest release（覆盖插件目录），随后删除安装包与旧包；返回 `{ ok, applied, current, latest, changeType, files, removed, message }`（`/update/download` 为同义别名） |
 

@@ -191,6 +191,7 @@ window.__ModuleLoader__.load({
           const payload = {
             intentGuard: !!(config && config.intentGuard),
             reviewLoop: !!(config && config.reviewLoop),
+            reviewStrictness: Number(config && config.reviewStrictness) || 2,
             customInstructions: (config && config.customInstructions) || '',
             templateFolder: (config && config.templateFolder) || '',
             autoUpdate: !!(config && config.autoUpdate),
@@ -265,7 +266,7 @@ window.__ModuleLoader__.load({
       }
 
       const templates = (data && data.templates) || [];
-      const configValue = config || { intentGuard: true, reviewLoop: false, customInstructions: '', templateFolder: '', autoUpdate: false };
+      const configValue = config || { intentGuard: true, reviewLoop: false, reviewStrictness: 2, customInstructions: '', templateFolder: '', autoUpdate: false };
 
       const UPDATE_TYPE_LABEL = { major: '大更新', minor: '中更新', patch: '小更新' };
       function renderUpdateCard() {
@@ -320,7 +321,22 @@ window.__ModuleLoader__.load({
             h('p', { className: 'em-desc' }, '配置保存在本机 <DSH_HOME>/engine-mode/config.json，作用于之后创建或重启后的工程模式会话。'),
             switchRow('em-intent-guard', '操作者意图优先', '向会话注入意图优先与关键操作拦截提示。', configValue.intentGuard, function (v) { setConfig(function (c) { return Object.assign({}, c, { intentGuard: v }); }); }),
             switchRow('em-review-loop', '循环审核', '交付前按任务书与交付物执行 engineering-review 循环，以 review_gate.js check 返回 0 为通过证据。', configValue.reviewLoop, function (v) { setConfig(function (c) { return Object.assign({}, c, { reviewLoop: v }); }); }),
-            switchRow('em-auto-update', '自动获取更新', '启动/打开控制台时自动检查并安装更新（覆盖安装后重启生效），并清理安装包与旧包。', configValue.autoUpdate, function (v) { setConfig(function (c) { return Object.assign({}, c, { autoUpdate: v }); }); })
+            switchRow('em-auto-update', '自动获取更新', '启动/打开控制台时自动检查并安装更新（覆盖安装后重启生效），并清理安装包与旧包。', configValue.autoUpdate, function (v) { setConfig(function (c) { return Object.assign({}, c, { autoUpdate: v }); }); }),
+            h('div', { className: 'em-field', style: { marginTop: '14px' } },
+              h('label', { className: 'em-label', htmlFor: 'em-review-strictness' }, '循环审核严格程度'),
+              h('select', {
+                id: 'em-review-strictness',
+                value: String(configValue.reviewStrictness || 2),
+                style: { padding: '6px 8px', borderRadius: '6px', border: '1px solid #c9cdd4', background: '#fff', minWidth: '180px' },
+                onChange: function (event) { var v = Number(event.target.value) || 2; setConfig(function (c) { return Object.assign({}, c, { reviewStrictness: v }); }); },
+              },
+                h('option', { value: '1' }, '1 · 宽松'),
+                h('option', { value: '2' }, '2 · 标准（默认）'),
+                h('option', { value: '3' }, '3 · 严格'),
+                h('option', { value: '4' }, '4 · 极严')
+              ),
+              h('span', { className: 'em-help' }, '档位越高要求越高：所需审查角色数、最少复审轮次与独立复核随之增加。')
+            )
           ),
           h('div', { className: 'em-card' },
             h('h2', null, '自定义与模板'),

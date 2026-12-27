@@ -58,7 +58,7 @@
 - 配置保存在本机 `<DSH_HOME>/engine-mode/config.json`（默认 `~/.dsh/engine-mode/config.json`），不随工作区变化；卸载插件不会自动删除该文件。
 - Host 路由位于 `/engine-mode-console/api/*`：`GET /state`、`POST /config`，沿用 DSH Web 的默认认证并校验同源 POST。
 - 模板文件夹：在控制台填写论文模板文件夹的**绝对路径**并保存；保存时校验目录存在，并只读扫描 `.docx / .dotx / .doc / .dotm / .pdf` 模板文件，`GET /state` 返回 `templates` 清单。写作/排版时会话从该文件夹自动匹配最合适的模板、复制副本后套用，**不修改模板文件夹中的原文件**；控制台本身不复制或改写模板文件。
-- 配置字段：`intentGuard`（操作者意图优先规则）开关、`reviewLoop`（循环审核）开关、`customInstructions`（≤8000 字符）、`templateFolder`（模板文件夹绝对路径，空串表示不使用）；预设挂载时 `lib/native.mjs` 读取并注入工程模式系统提示词（含模板文件夹路径与当前模板清单），对新建或重启后的会话生效。`reviewLoop` 开启时提示词要求在交付前执行 `engineering-review` 循环并以 `review_gate.js check` 返回 0 为通过证据。
+- 配置字段：`intentGuard`（操作者意图优先规则）开关、`reviewLoop`（循环审核）开关、`reviewStrictness`（循环审核严格程度 1–4，默认 2）、`customInstructions`（≤8000 字符）、`templateFolder`（模板文件夹绝对路径，空串表示不使用）；预设挂载时 `lib/native.mjs` 读取并注入工程模式系统提示词（含模板文件夹路径与当前模板清单），对新建或重启后的会话生效。`reviewLoop` 开启时提示词要求在交付前执行 `engineering-review` 循环并以 `review_gate.js check` 返回 0 为通过证据，且按 `reviewStrictness` 档位要求角色数与复审轮次。
 - 预置强制澄清：工程模式人设在 `cordis.patch.yml` 中注入“任何可能存在分歧、歧义、不确定、多解或取舍必须先向使用者提问（优先 `ask_user_question`）并等待明确回复后再继续，不得擅自假设或先行执行受影响操作”的规则。
 
 ### 3.2 小队可视化面板（v2.6.0）

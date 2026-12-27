@@ -77,3 +77,15 @@ test('invalid task id is a controlled error', (t) => {
   const r = run(root, 'enable', '--task', '../escape', '--spec', spec)
   assert.equal(r.code, 2); assert.match(r.data.error, /Task ID/)
 })
+
+test('review strictness levels enforce roles and rounds', (t) => {
+  const { base, root, spec, artifact } = setup()
+  t.after(() => rmSync(base, { recursive: true, force: true }))
+  let r = run(root, 'enable', '--task', 'strict4', '--spec', spec, '--roles', 'a,b', '--strictness', '4')
+  assert.equal(r.code, 2); assert.match(r.data.error, /at least 3 reviewer roles/)
+  r = run(root, 'enable', '--task', 'strict4', '--spec', spec, '--roles', 'a,b,c', '--strictness', '4')
+  assert.equal(r.code, 0); assert.equal(r.data.strictness, 4)
+  assert.equal(run(root, 'submit', '--task', 'strict4', '--artifact', artifact).code, 0)
+  r = run(root, 'result', '--task', 'strict4', '--verdict', 'pass')
+  assert.equal(r.code, 2); assert.match(r.data.error, /at least 3 review rounds/)
+})

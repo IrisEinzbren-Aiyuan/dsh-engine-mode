@@ -9,6 +9,24 @@ import { cwd } from 'node:process'
 const SCHEMA_VERSION = 1
 const TASK_RE = /^[\p{L}\p{N}_][\p{L}\p{N}_.-]{0,63}$/u
 
+// Review strictness levels (1-4): higher levels require more reviewer roles and more
+// review rounds before a candidate can be approved.
+const REVIEW_STRICTNESS = {
+  1: { label: '宽松', minRoles: 1, minRounds: 1, independent: false },
+  2: { label: '标准', minRoles: 1, minRounds: 1, independent: false },
+  3: { label: '严格', minRoles: 2, minRounds: 2, independent: true },
+  4: { label: '极严', minRoles: 3, minRounds: 3, independent: true },
+}
+
+export function normalizeStrictness(value) {
+  const n = Number.parseInt(value, 10)
+  return Number.isFinite(n) ? Math.min(4, Math.max(1, n)) : 2
+}
+
+export function strictnessProfile(value) {
+  return REVIEW_STRICTNESS[normalizeStrictness(value)]
+}
+
 class ReviewError extends Error {}
 
 function timestamp() { return new Date().toISOString() }
@@ -71,8 +89,11 @@ function artifactHashes(paths) {
 
 function commandEnable(args) {
   const spec = fileRecord(args.spec)
+  const strictness = normalizeStrictness(args.strictness)
+  const profile = strictnessProfile(strictness)
   const roles = String(args.roles ?? 'task-compliance').split(',').map((item) => item.trim()).filter(Boolean)
   if (!roles.length) throw new ReviewError('At least one reviewer role is required')
+  if (roles.length < profile.minRoles) throw new ReviewError(`strictness "${profile.label}" requires at least ${profile.minRoles} reviewer roles`)
   let events = []
   let rounds = 0
   try {
@@ -89,13 +110,14 @@ function commandEnable(args) {
     status: 'pending',
     spec,
     roles,
+    strictness,
     rounds,
     candidate: null,
     approved: null,
     createdAt: timestamp(),
     events,
   }
-  addEvent(state, 'enabled', { specSha256: spec.sha256, roles })
+  addEvent(state, 'enabled', { specSha256: spec.sha256, roles, strictness })
   saveState(args.root, state)
   return state
 }
@@ -134,6 +156,8 @@ function commandResult(args) {
   if (!candidate) throw new ReviewError('No candidate has been submitted')
   const report = args.report ? fileRecord(args.report) : null
   if (args.verdict === 'pass') {
+    const profile = strictnessProfile(state.strictness)
+    if (state.rounds < profile.minRounds) throw new ReviewError(`strictness "${profile.label}" requires at least ${profile.minRounds} review rounds before approval (current ${state.rounds})`)
     state.approved = JSON.parse(JSON.stringify(candidate))
     state.status = 'approved'
   } else {
@@ -183,6 +207,7 @@ function parseCli(argv) {
   if (command === 'enable') {
     args.spec = takeOption(argv, '--spec', { required: true })
     args.roles = takeOption(argv, '--roles', { defaultValue: 'task-compliance' })
+    args.strictness = takeOption(argv, '--strictness', { defaultValue: process.env.DSH_REVIEW_STRICTNESS || '2' })
   } else if (command === 'submit' || command === 'check') {
     args.artifact = takeOption(argv, '--artifact', { repeat: true })
     if (!args.artifact.length) throw new ReviewError('Missing required option --artifact')
