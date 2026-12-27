@@ -11,6 +11,7 @@ import {
   isValidTeamId,
   listTeams,
   MEMBER_STATUSES,
+  readMembers,
   resolveSessionCwd,
   teamDetail,
   teamSummary,
@@ -200,5 +201,31 @@ test('getTeam includes derived roster and edges', async (t) => {
   assert.ok(Array.isArray(team.edges))
   assert.ok(team.roster.some((r) => r.id === 'cad'))
   assert.ok(team.edges.length >= 1)
+})
+
+test('readMembers returns the workspace member pool with statuses', async (t) => {
+  const { root } = makeWorkspace()
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const poolDir = join(root, '.dsh-engine-mode')
+  mkdirSync(poolDir, { recursive: true })
+  writeFileSync(join(poolDir, 'members.json'), JSON.stringify({
+    schemaVersion: 1,
+    members: [
+      { name: 'cad', role: '建模', status: 'active', lastTaskId: 't1' },
+      { name: 'reserve', status: 'standby' },
+      { name: 'gone', status: 'released' },
+    ],
+  }), 'utf8')
+  const members = await readMembers(root)
+  assert.equal(members.length, 3)
+  const byName = Object.fromEntries(members.map((m) => [m.name, m]))
+  assert.equal(byName.cad.role, '建模')
+  assert.equal(byName.cad.status, 'active')
+  assert.equal(byName.reserve.status, 'standby')
+  assert.equal(byName.gone.status, 'released')
+  // No pool file → empty list.
+  const emptyRoot = mkdtempSync(join(tmpdir(), 'engine-members-empty-'))
+  t.after(() => rmSync(emptyRoot, { recursive: true, force: true }))
+  assert.deepEqual(await readMembers(emptyRoot), [])
 })
 

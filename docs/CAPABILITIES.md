@@ -82,6 +82,7 @@
 - 每个任务先 `engine_member_list`：**已有活跃/待命成员则禁止新建**，按需置 active、其余 standby 复用；**无可用成员**时才据任务内容生成候选、逐个 `ask_user_question` 询问后 `engine_member_apply` 加入。
 - 主对话（队长）只负责「生成/复用成员 → 分发任务给成员（核心 `subagent` + `engine_team_*`）→ 汇总汇报最终成果」，不亲自执行实质工作（除非操作者明确要求）。
 - 强制点：`engine_member_propose`/`engine_member_apply` 在已有可用成员时拒绝；`engine_team_create` 拒绝池外成员。详见 [PROTOCOL.md §11](PROTOCOL.md)。
+- **可视化联动**：右侧「小队可视化」含「成员池（小队）」列表（活跃/待命/已退出 + 本队标记），待命成员并入关系图（灰），成员新增时自动打开，使成员创建与可视化直接对应。
 
 ## 4. 典型场景
 

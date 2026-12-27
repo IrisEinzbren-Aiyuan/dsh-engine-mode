@@ -409,6 +409,30 @@ window.__ModuleLoader__.load({
     };
     const BROADCAST_NODE = '__broadcast__';
     function memberStatusMeta(status) { return MEMBER_STATUS_META[status] || MEMBER_STATUS_META.idle; }
+    // Member-pool status palette (active/standby/released) + graph node builder so
+    // the auto-created squad (including standby members) shows up in the graph.
+    const POOL_STATUS_META = {
+      active: { label: '活跃', color: '#2ecc71' },
+      standby: { label: '待命', color: '#95a5a6' },
+      released: { label: '已退出', color: '#5b6470' },
+    };
+    function poolStatusMeta(status) { return POOL_STATUS_META[status] || POOL_STATUS_META.standby; }
+    function buildGraphNodes(roster, pool, edges) {
+      const map = {};
+      const order = [];
+      function add(node) { if (!node || map[node.id]) return; map[node.id] = node; order.push(node.id); }
+      (roster || []).forEach(function (r) {
+        const isCap = r.role === 'captain';
+        add({ id: r.id, role: r.role, label: isCap ? '队长' : r.id, color: memberStatusMeta(r.status).color });
+      });
+      (pool || []).forEach(function (m) {
+        if (!m || m.status === 'released' || map[m.name]) return;
+        add({ id: m.name, role: 'member', label: m.name, color: poolStatusMeta(m.status).color });
+      });
+      const nodes = order.map(function (id) { return map[id]; });
+      if ((edges || []).some(function (e) { return e.to === BROADCAST_NODE; })) nodes.push({ id: BROADCAST_NODE, role: 'broadcast', label: '全体', color: '#8a7ff0' });
+      return nodes;
+    }
     function relativeTime(iso, nowMs) {
       if (!iso) return '—';
       const then = Date.parse(iso);
@@ -421,17 +445,14 @@ window.__ModuleLoader__.load({
       if (hr < 24) return hr + ' 小时前';
       return Math.floor(hr / 24) + ' 天前';
     }
-    // Circular layout: captain (if any) at the center, everyone else on a ring;
-    // a virtual broadcast node joins the ring when broadcasts exist.
-    function layoutTeamGraph(roster, edges) {
-      const nodes = roster.map(function (r) { return { id: r.id, role: r.role, status: r.status }; });
-      if (edges.some(function (e) { return e.to === BROADCAST_NODE; })) nodes.push({ id: BROADCAST_NODE, role: 'broadcast', status: 'broadcast' });
+    // Circular layout: captain (if any) at the center, everyone else on a ring.
+    function layoutTeamGraph(nodes) {
       const captain = nodes.find(function (n) { return n.role === 'captain'; });
-      const ringNodes = nodes.filter(function (n) { return n !== captain; });
-      const cx = 160, cy = 132, R = Math.max(58, Math.min(96, 30 + ringNodes.length * 10));
+      const ring = nodes.filter(function (n) { return n !== captain; });
+      const cx = 160, cy = 132, R = Math.max(58, Math.min(96, 30 + ring.length * 10));
       const pos = {};
-      ringNodes.forEach(function (n, i) {
-        const angle = -Math.PI / 2 + (i / Math.max(1, ringNodes.length)) * Math.PI * 2;
+      ring.forEach(function (n, i) {
+        const angle = -Math.PI / 2 + (i / Math.max(1, ring.length)) * Math.PI * 2;
         pos[n.id] = { x: cx + R * Math.cos(angle), y: cy + R * Math.sin(angle) };
       });
       if (captain) pos[captain.id] = { x: cx, y: cy };
@@ -439,9 +460,9 @@ window.__ModuleLoader__.load({
     }
     function TeamGraph(props) {
       const edges = props.edges || [];
-      const roster = props.roster || [];
+      const nodes = props.nodes || [];
       const [hover, setHover] = useState('');
-      const layout = layoutTeamGraph(roster, edges);
+      const layout = layoutTeamGraph(nodes);
       const pos = layout.pos;
       const radius = layout.nodes.filter(function (n) { return n.role !== 'captain'; }).length > 7 ? 14 : 16;
       const lines = edges.map(function (edge, i) {
@@ -460,7 +481,7 @@ window.__ModuleLoader__.load({
       const nodeEls = layout.nodes.map(function (node) {
         const p = pos[node.id];
         if (!p) return null;
-        const meta = node.role === 'broadcast' ? { label: '全体', color: '#8a7ff0' } : memberStatusMeta(node.status);
+        const color = node.color || '#95a5a6';
         const connected = !hover || hover === node.id || edges.some(function (e) {
           return (e.from === node.id && e.to === hover) || (e.to === node.id && e.from === hover);
         });
@@ -471,9 +492,9 @@ window.__ModuleLoader__.load({
           onMouseEnter: function () { setHover(node.id); },
           onMouseLeave: function () { setHover(''); },
         },
-          h('circle', { r: radius, fill: meta.color, stroke: isCaptain ? 'var(--dsw-alias-state-business-primary, #6c5ce7)' : 'var(--dsw-alias-bg-base, #fff)', strokeWidth: isCaptain ? 3 : 2 }),
+          h('circle', { r: radius, fill: color, stroke: isCaptain ? 'var(--dsw-alias-state-business-primary, #6c5ce7)' : 'var(--dsw-alias-bg-base, #fff)', strokeWidth: isCaptain ? 3 : 2 }),
           h('text', { x: 0, y: 4, textAnchor: 'middle', fontSize: radius < 16 ? 9 : 11, fontWeight: 600, fill: '#fff' }, String(node.id === BROADCAST_NODE ? '全' : node.id).slice(0, 1).toUpperCase()),
-          h('text', { x: 0, y: radius + 12, textAnchor: 'middle', fontSize: 9.5, fill: 'var(--dsw-alias-label-secondary, #666)' }, node.id === BROADCAST_NODE ? '全体' : (isCaptain ? '队长' : node.id))
+          h('text', { x: 0, y: radius + 12, textAnchor: 'middle', fontSize: 9.5, fill: 'var(--dsw-alias-label-secondary, #666)' }, node.label || (node.id === BROADCAST_NODE ? '全体' : (isCaptain ? '队长' : node.id)))
         );
       });
       return h('svg', { viewBox: '0 0 320 280', style: { width: '100%', height: 'auto', display: 'block', overflow: 'visible' } },
@@ -537,6 +558,7 @@ window.__ModuleLoader__.load({
       '.tms-roster-status{font-size:11px;font-weight:600}',
       '.tms-roster-meta{color:var(--dsw-alias-label-tertiary);font-size:11px}',
       '.tms-roster-time{margin-left:auto;color:var(--dsw-alias-label-tertiary);font-size:11px;white-space:nowrap}',
+      '.tms-help{font-size:12px;color:var(--dsw-alias-label-tertiary);margin-bottom:2px}',
     ].join('\n');
 
     function TeamPanel(props) {
@@ -555,6 +577,7 @@ window.__ModuleLoader__.load({
       })();
       const [teams, setTeams] = useState([]);
       const [team, setTeam] = useState(null);
+      const [pool, setPool] = useState([]);
       const [selected, setSelected] = useState(initialTeamId);
       const [error, setError] = useState('');
       const [loading, setLoading] = useState(true);
@@ -570,6 +593,7 @@ window.__ModuleLoader__.load({
             if (!alive) return;
             const list = Array.isArray(res.teams) ? res.teams : [];
             setTeams(list);
+            setPool(Array.isArray(res.members) ? res.members : []);
             let sel = selectedRef.current;
             if (!sel || !list.some(function (t) { return t.id === sel; })) sel = list.length ? list[0].id : '';
             selectedRef.current = sel;
@@ -603,8 +627,32 @@ window.__ModuleLoader__.load({
       }
 
       function renderDetail() {
+        const poolList = Array.isArray(pool) ? pool : [];
+        const poolSection = poolList.length
+          ? h('section', { className: 'tms-sec' },
+              h('div', { className: 'tms-sec-head' },
+                h('h3', { className: 'tms-sec-title' }, '成员池（小队）'),
+                h('span', { className: 'tms-count' }, poolList.length + ' 人')
+              ),
+              h('div', { className: 'tms-roster' }, poolList.map(function (m) {
+                const pm = poolStatusMeta(m.status);
+                const inTeam = team && Array.isArray(team.members) && team.members.indexOf(m.name) >= 0;
+                return h('div', { key: m.name, className: 'tms-roster-row' },
+                  h('span', { className: 'tms-dot', style: { background: pm.color } }),
+                  h('span', { className: 'tms-roster-name' }, m.name + (m.role ? ' · ' + m.role : '')),
+                  h('span', { className: 'tms-roster-status', style: { color: pm.color } }, pm.label),
+                  inTeam ? h('span', { className: 'tms-member-owned' }, '本队') : null,
+                  m.lastTaskId ? h('span', { className: 'tms-roster-meta' }, '任务 ' + m.lastTaskId) : null
+                );
+              }))
+            )
+          : null;
         if (!team) {
-          if (loading && !teams.length) return h('div', { className: 'tms-empty' }, h(Spinner), h('span', null, '正在读取小队数据…'));
+          if (loading && !teams.length && !poolList.length) return h('div', { className: 'tms-empty' }, h(Spinner), h('span', null, '正在读取小队数据…'));
+          if (poolList.length) return h('div', { className: 'tms-detail' },
+            h('div', { className: 'tms-help' }, '尚未建队；以下为当前成员池（建队后显示通讯关系图）。'),
+            poolSection
+          );
           return h('div', { className: 'tms-empty' }, teams.length ? '选择一支小队查看详情。' : '尚未发现小队。工程模式开始建队任务后会自动出现在这里。');
         }
         const members = Array.isArray(team.members) ? team.members : [];
@@ -612,6 +660,7 @@ window.__ModuleLoader__.load({
         const messages = Array.isArray(team.messages) ? team.messages : [];
         const roster = Array.isArray(team.roster) ? team.roster : [];
         const edges = Array.isArray(team.edges) ? team.edges : [];
+        const nodes = buildGraphNodes(roster, poolList, edges);
         const nowMs = Date.now();
         const legend = h('div', { className: 'tms-legend' }, Object.keys(MEMBER_STATUS_META).map(function (key) {
           const meta = MEMBER_STATUS_META[key];
@@ -624,14 +673,15 @@ window.__ModuleLoader__.load({
             h('span', { className: 'tms-status' }, teamStatusLabel(team.status)),
             h('span', { className: 'tms-meta' }, members.length + ' 成员 · ' + messages.length + ' 通讯 · ' + artifacts.length + ' 产物')
           ),
+          poolSection,
           h('section', { className: 'tms-sec' },
             h('div', { className: 'tms-sec-head' }, h('h3', { className: 'tms-sec-title' }, '通讯关系图'), legend),
-            roster.length
-              ? h('div', { className: 'tms-graph-wrap' }, h(TeamGraph, { roster: roster, edges: edges }))
+            nodes.length
+              ? h('div', { className: 'tms-graph-wrap' }, h(TeamGraph, { nodes: nodes, edges: edges }))
               : h('div', { className: 'tms-empty-sm' }, '暂无成员与通讯')
           ),
           h('section', { className: 'tms-sec' },
-            h('h3', { className: 'tms-sec-title' }, '成员状态'),
+            h('h3', { className: 'tms-sec-title' }, '成员活跃度'),
             roster.length
               ? h('div', { className: 'tms-roster' }, roster.map(function (member) {
                   const meta = memberStatusMeta(member.status);
@@ -706,7 +756,8 @@ window.__ModuleLoader__.load({
     function TeamsEntry(props) {
       const sessionId = props.sessionId;
       const openTeams = props.openTeams;
-      const [count, setCount] = useState(0);
+      const [teamCount, setTeamCount] = useState(0);
+      const [memberCount, setMemberCount] = useState(0);
       const known = useRef(null);
       useEffect(function () {
         let alive = true;
@@ -716,13 +767,15 @@ window.__ModuleLoader__.load({
             const res = await apiRequest('/teams?sessionId=' + encodeURIComponent(sessionId));
             if (!alive) return;
             const list = Array.isArray(res.teams) ? res.teams : [];
-            setCount(list.length);
-            const ids = list.map(function (t) { return t.id; });
+            const mem = Array.isArray(res.members) ? res.members : [];
+            setTeamCount(list.length);
+            setMemberCount(mem.length);
+            const keys = list.map(function (t) { return 't:' + t.id; }).concat(mem.map(function (m) { return 'm:' + m.name; }));
             if (known.current === null) {
-              known.current = new Set(ids);
+              known.current = new Set(keys);
             } else {
-              const fresh = list.filter(function (t) { return !known.current.has(t.id); });
-              ids.forEach(function (id) { if (known.current) known.current.add(id); });
+              const fresh = keys.filter(function (k) { return !known.current.has(k); });
+              keys.forEach(function (k) { if (known.current) known.current.add(k); });
               if (fresh.length && typeof openTeams === 'function') openTeams();
             }
           } catch (error) { /* keep last state; retry next tick */ }
@@ -733,11 +786,14 @@ window.__ModuleLoader__.load({
         }, 4000);
         return function () { alive = false; if (timer) clearInterval(timer); };
       }, [sessionId]);
+      const parts = [];
+      if (memberCount) parts.push(memberCount + ' 人');
+      if (teamCount) parts.push(teamCount + ' 队');
       return h('button', {
         type: 'button', className: 'tms-entry-btn',
-        title: '在右侧栏打开工程模式小队可视化（关系图 + 成员状态）',
+        title: '在右侧栏打开工程模式小队可视化（成员池 + 关系图 + 状态）',
         onClick: function () { if (typeof openTeams === 'function') openTeams(); },
-      }, '小队可视化' + (count ? ' (' + count + ')' : ''));
+      }, '小队可视化' + (parts.length ? ' (' + parts.join(' · ') + ')' : ''));
     }
 
     function apply(ctx) {

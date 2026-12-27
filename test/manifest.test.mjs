@@ -137,6 +137,9 @@ test('engine-mode ships the workspace squad member pool and coordinator rules', 
   assert.match(read('cordis.patch.yml'), /成员池与主对话职责/);
   assert.match(read('docs/PROTOCOL.md'), /members\.json/);
   assert.match(read('docs/PROTOCOL.md'), /engine_member_apply/);
+  // Visualization correlates with the member pool (pool section + merged graph nodes).
+  assert.match(read('client.js'), /成员池（小队）/);
+  assert.match(read('client.js'), /buildGraphNodes/);
 });
 
 test('all local skills have frontmatter and required scripts exist', () => {

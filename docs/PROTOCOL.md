@@ -420,7 +420,7 @@ description: ...
 
 | 方法与路径 | 请求 | 响应 |
 |---|---|---|
-| `GET /engine-mode-console/api/teams` | `?sessionId=<id>` | `{ ok, sessionId, workspace, teams: [{ id, title, status, members, messageCount, artifactCount, createdAt, updatedAt }] }`（按 `updatedAt` 倒序） |
+| `GET /engine-mode-console/api/teams` | `?sessionId=<id>` | `{ ok, sessionId, workspace, teams: [{ id, title, status, members, messageCount, artifactCount, createdAt, updatedAt }], members: [{ name, role, status, lastTaskId, createdAt, updatedAt }] }`（teams 按 `updatedAt` 倒序；members 为工作区成员池） |
 | `GET /engine-mode-console/api/team` | `?sessionId=<id>&teamId=<id>` | `{ ok, sessionId, team: { id, title, status, members, createdAt, updatedAt, messages: [{ id, from, to, broadcast, subject, body, at, refs }], artifacts: [{ name, from, path, sha256, at, refs }], roster: [{ id, role, status, sent, received, artifactCount, lastActiveAt }], edges: [{ from, to, count, broadcast }] } }` |
 
 - 缺参或无法解析工作区返回 400；未知小队返回 404；`teamId` 非法（含路径分隔/`..`）返回 400。
@@ -433,7 +433,7 @@ description: ...
 - `roster[].status` 取值：`active`（活跃：90 秒内有活动）、`waiting`（待处理：最近一次是发给他的、尚未回应的定向消息，10 分钟内）、`idle`（空闲：有历史活动但超 90 秒无新动作）、`silent`（未发言：从未收发消息/产物）、`done`（已完成：团队 `status` 为 done/closed 等）。`role` 为 `member` 或 `captain`（`captain` 若出现在消息中会在聚合时补充并置顶）。
 - 活动信号来自消息与产物时间戳；`sent`/`received`/`artifactCount`/`lastActiveAt` 一并返回，供前端显示“几分钟前”。
 - `edges` 为有向通讯聚合：`from → to` 计数；广播（`to:"*"`）收敛为指向 `__broadcast__` 的边并标记 `broadcast:true`。
-- 前端 `client.js` 以圆形布局渲染 SVG 节点连线图（captain 居中、其余成环、广播虚拟节点入环），节点颜色按 `status` 着色，悬停高亮相邻连线；下方「成员状态」列表逐行显示状态点、收发计数与相对时间。
+- 前端 `client.js` 以圆形布局渲染 SVG 节点连线图，并**合并工作区成员池**：captain 居中、其余成环、广播虚拟节点入环；团队成员按活跃度着色、**待命成员按成员池状态（灰=待命）入图**；另设「成员池（小队）」列表（活跃/待命/已退出 + 本队标记）与「成员活跃度」列表，使自动创建的小队成员与可视化直接对应；成员新增或建队时自动打开。
 
 ## 10. 自动从 GitHub 获取更新（v2.6.0）
 

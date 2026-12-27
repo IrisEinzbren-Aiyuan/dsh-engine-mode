@@ -6,6 +6,7 @@
 - **强制复用 / 禁止新建**：只要成员池存在「活跃/待命」的可用成员，`engine_member_propose` 与 `engine_member_apply` 均拒绝新建；`engine_team_create` 校验成员必须来自可用成员池（池存在时拒绝池外成员）。暂不需要的成员用 `engine_member_status` 置 `standby` 待命、不删除。
 - **主对话只做协调**：`cordis.patch.yml` 人设新增「成员池与主对话职责」——主对话只负责据任务内容生成/复用成员、把工作分发给成员（核心 `subagent` + `engine_team_*`）、汇总汇报最终成果；每个任务先 `engine_member_list`，无可用成员时生成候选并逐个 `ask_user_question` 询问后 `engine_member_apply`。
 - 新增 `test/native.test.mjs` 成员池用例；版本提升至 2.7.0。
+- **可视化联动成员池**：`GET /teams` 返回工作区成员池；右侧「小队可视化」新增「成员池（小队）」列表（活跃/待命/已退出 + 本队标记），并把待命成员合并进关系图（灰=待命）；`TeamsEntry` 在**成员新增时也自动打开**可视化，按钮显示「人数 · 队数」。`lib/teams.mjs` 新增 `readMembers`，`lib/console.mjs` 的 `/teams` 附带 `members`。
 
 ## 2.6.0
 
