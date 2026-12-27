@@ -384,8 +384,8 @@ description: ...
 
 - Tab 类型：`{ id: 'dsh-engine-mode/teams', kind: 'engine-teams', patterns: ['dsh-resource://engine-teams/**'], priority: 'builtin', canOpen, title }`。
 - 面板体：`slots.register({ name: 'sidebar.right.pane.tab', key: 'dsh-engine-mode/teams' }, TeamPanel)`。
-- 会话头入口：`slots.register({ name: 'conversation.session.header.actions', id: 'engine-teams-entry', order: 56, inject: () => ({ openTeams }) }, TeamsEntry)`；`openTeams` 调用 `sidebarRight.openResource('dsh-resource://engine-teams/<teamId>', { kind: 'engine-teams' })`。
-- 自动打开：`TeamsEntry` 挂载即轮询 `GET /teams?sessionId=`，首帧记录已存在小队（不弹旧队），其后发现新 `teamId` 即自动打开。
+- 会话头入口：`slots.register({ name: 'conversation.session.header.actions', id: 'engine-teams-entry', order: 56, inject: () => ({ openTeams }) }, TeamsEntry)`；`openTeams` 调用 `sidebarRight.openResource('dsh-resource://engine-teams/__current__', { kind: 'engine-teams' })` 打开稳定的「当前小队」单标签。
+- 入口常驻 + 自动打开：`TeamsEntry` **始终渲染「小队可视化」按钮**（不再依赖是否已有小队）；同时轮询 `GET /teams?sessionId=`，首帧记录已存在小队（不弹旧队），其后发现新 `teamId` 即自动打开。
 
 ### 9.2 小队数据接口（只读，沿用 DSH 同源鉴权）
 
@@ -410,7 +410,7 @@ description: ...
 
 ## 10. 自动从 GitHub 获取更新（v2.6.0）
 
-工程模式控制台「基础配置」页新增「版本与更新」卡片：显示当前版本、最新版本、是否有更新，并提供「自动获取更新」开关、「检查更新」与「下载更新」按钮。检查基于公开仓库 `IrisEinzbren-Aiyuan/dsh-engine-mode` 的 **latest release**（`https://api.github.com/repos/IrisEinzbren-Aiyuan/dsh-engine-mode/releases/latest`，未鉴权，不保存任何凭据）。
+工程模式控制台新增「版本与更新」区块：显示当前版本、最新版本、是否有更新，并提供「自动获取更新」开关、「检查更新」与「下载更新」按钮。检查基于公开仓库 `IrisEinzbren-Aiyuan/dsh-engine-mode` 的 **latest release**（`https://api.github.com/repos/IrisEinzbren-Aiyuan/dsh-engine-mode/releases/latest`，未鉴权，不保存任何凭据）。
 
 ### 10.1 行为
 - **检查**：`lib/update.mjs` 的 `checkForUpdate` 将安装版本（`package.json.version`）与最新 release 的 `tag_name` 做语义版本比较，返回 `updateAvailable`。

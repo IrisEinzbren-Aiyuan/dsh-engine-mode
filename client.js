@@ -266,10 +266,6 @@ window.__ModuleLoader__.load({
 
       const templates = (data && data.templates) || [];
       const configValue = config || { intentGuard: true, reviewLoop: false, customInstructions: '', templateFolder: '', autoUpdate: false };
-      const tabs = [
-        { id: 'config', label: '基础配置' },
-        { id: 'templates', label: '模板文件夹' },
-      ];
 
       function renderUpdateCard() {
         const info = updateInfo || {};
@@ -291,21 +287,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'em-help', style: { marginTop: '6px' } }, statusText),
           info.staged ? h('div', { className: 'em-help', style: { marginTop: '2px', wordBreak: 'break-all' } }, '暂存位置：' + info.staged.path) : null,
           info.htmlUrl ? h('div', { className: 'em-help', style: { marginTop: '2px' } }, h('a', { href: info.htmlUrl, target: '_blank', rel: 'noopener noreferrer' }, '打开发布页面')) : null,
-          h('label', { className: 'em-switch-row', htmlFor: 'em-auto-update', style: { marginTop: '14px' } },
-            h('span', null,
-              h('span', { className: 'em-label', style: { display: 'block' } }, '自动获取更新'),
-              h('span', { className: 'em-help' }, '开启后，插件启动或打开控制台时会自动检查，并把新版发布包下载到本机暂存目录；不会自动覆盖当前插件。')
-            ),
-            h('input', {
-              id: 'em-auto-update', type: 'checkbox', role: 'switch', className: 'em-switch',
-              checked: !!configValue.autoUpdate,
-              onChange: function (event) {
-                const value = event.target.checked;
-                setConfig(function (current) { return Object.assign({}, current, { autoUpdate: value }); });
-              },
-            })
-          ),
-          h('div', { className: 'em-actions', style: { marginTop: '14px' } },
+          h('div', { className: 'em-actions', style: { marginTop: '12px' } },
             h('button', { type: 'button', className: 'em-btn', disabled: updateBusy !== '', onClick: function () { refreshUpdate(true); } },
               updateBusy === 'check' ? h(Spinner) : null, updateBusy === 'check' ? '检查中…' : '检查更新'
             ),
@@ -316,40 +298,32 @@ window.__ModuleLoader__.load({
         );
       }
 
+      function switchRow(id, label, help, checked, apply) {
+        return h('label', { className: 'em-switch-row', htmlFor: id, style: { marginTop: '14px' } },
+          h('span', null,
+            h('span', { className: 'em-label', style: { display: 'block' } }, label),
+            h('span', { className: 'em-help' }, help)
+          ),
+          h('input', {
+            id: id, type: 'checkbox', role: 'switch', className: 'em-switch',
+            checked: !!checked,
+            onChange: function (event) { apply(event.target.checked); },
+          })
+        );
+      }
+
       function renderConfig() {
         return h('div', null,
           h('div', { className: 'em-card' },
-            h('h2', null, '行为与提示词'),
-            h('p', { className: 'em-desc' }, '配置保存在本机 DSH 数据目录的 engine-mode/config.json，作用于之后创建的工程模式会话。'),
-            h('label', { className: 'em-switch-row', htmlFor: 'em-intent-guard' },
-              h('span', null,
-                h('span', { className: 'em-label', style: { display: 'block' } }, '操作者意图优先规则'),
-                h('span', { className: 'em-help' }, '开启时，native.mjs 会向工程模式会话注入意图优先与关键操作拦截提示。')
-              ),
-              h('input', {
-                id: 'em-intent-guard', type: 'checkbox', role: 'switch', className: 'em-switch',
-                checked: !!configValue.intentGuard,
-                onChange: function (event) {
-                  const value = event.target.checked;
-                  setConfig(function (current) { return Object.assign({}, current, { intentGuard: value }); });
-                },
-              })
-            ),
-            h('label', { className: 'em-switch-row', htmlFor: 'em-review-loop', style: { marginTop: '16px' } },
-              h('span', null,
-                h('span', { className: 'em-label', style: { display: 'block' } }, '循环审核'),
-                h('span', { className: 'em-help' }, '开启后，工程模式会话在交付前应按任务书与交付物执行 engineering-review 循环（提交、审查、修改、复审），并以 review_gate.js check 返回 0 作为通过证据；关闭时保持按任务单独启用。')
-              ),
-              h('input', {
-                id: 'em-review-loop', type: 'checkbox', role: 'switch', className: 'em-switch',
-                checked: !!configValue.reviewLoop,
-                onChange: function (event) {
-                  const value = event.target.checked;
-                  setConfig(function (current) { return Object.assign({}, current, { reviewLoop: value }); });
-                },
-              })
-            ),
-            h('div', { className: 'em-field', style: { marginTop: '16px', marginBottom: 0 } },
+            h('h2', null, '行为开关'),
+            h('p', { className: 'em-desc' }, '配置保存在本机 <DSH_HOME>/engine-mode/config.json，作用于之后创建或重启后的工程模式会话。'),
+            switchRow('em-intent-guard', '操作者意图优先', '向会话注入意图优先与关键操作拦截提示。', configValue.intentGuard, function (v) { setConfig(function (c) { return Object.assign({}, c, { intentGuard: v }); }); }),
+            switchRow('em-review-loop', '循环审核', '交付前按任务书与交付物执行 engineering-review 循环，以 review_gate.js check 返回 0 为通过证据。', configValue.reviewLoop, function (v) { setConfig(function (c) { return Object.assign({}, c, { reviewLoop: v }); }); }),
+            switchRow('em-auto-update', '自动获取更新', '启动/打开控制台时自动检查并把发布包下载到本机暂存；不覆盖当前插件，重启后生效。', configValue.autoUpdate, function (v) { setConfig(function (c) { return Object.assign({}, c, { autoUpdate: v }); }); })
+          ),
+          h('div', { className: 'em-card' },
+            h('h2', null, '自定义与模板'),
+            h('div', { className: 'em-field' },
               h('label', { className: 'em-label', htmlFor: 'em-custom-instructions' }, '自定义工程指引'),
               h('textarea', {
                 id: 'em-custom-instructions', className: 'em-textarea', maxLength: 8000,
@@ -361,25 +335,9 @@ window.__ModuleLoader__.load({
                 },
               }),
               h('span', { className: 'em-help' }, '会追加到工程模式系统提示词，最多 8000 字符。')
-            )
-          ),
-          renderUpdateCard(),
-          h('div', { className: 'em-actions' },
-            h('button', { type: 'button', className: 'em-btn em-btn-primary', disabled: busy !== '', onClick: saveConfig },
-              busy === 'config' ? h(Spinner) : null,
-              busy === 'config' ? '正在保存…' : '保存配置'
-            )
-          )
-        );
-      }
-
-      function renderTemplates() {
-        return h('div', null,
-          h('div', { className: 'em-card' },
-            h('h2', null, '论文模板文件夹'),
-            h('p', { className: 'em-desc' }, '指定一个存放论文模板的文件夹（绝对路径）。工程模式会话在撰写或排版论文时，会从该文件夹自动匹配最合适的模板（.docx / .dotx / .doc / .pdf 等），复制副本后套用，不会修改模板文件夹中的原文件。'),
+            ),
             h('div', { className: 'em-field' },
-              h('label', { className: 'em-label', htmlFor: 'em-template-folder' }, '模板文件夹路径'),
+              h('label', { className: 'em-label', htmlFor: 'em-template-folder' }, '论文模板文件夹'),
               h('input', {
                 id: 'em-template-folder', type: 'text', className: 'em-input', maxLength: 2000,
                 placeholder: '例如：D:\\资料\\论文模板',
@@ -389,23 +347,21 @@ window.__ModuleLoader__.load({
                   setConfig(function (current) { return Object.assign({}, current, { templateFolder: value }); });
                 },
               }),
-              h('span', { className: 'em-help' }, '必须是本机绝对路径；保存时会校验该目录是否存在。留空表示不使用模板文件夹。')
+              h('span', { className: 'em-help' }, '本机绝对路径；保存时校验目录存在。留空表示不使用。写作时复制模板副本套用，不修改原文件。')
             ),
-            h('div', { className: 'em-actions' },
-              h('button', { type: 'button', className: 'em-btn', disabled: busy !== '', onClick: function () { refresh(false); } }, '扫描 / 刷新'),
-              h('button', { type: 'button', className: 'em-btn em-btn-primary', disabled: busy !== '', onClick: saveConfig },
-                busy === 'config' ? h(Spinner) : null,
-                busy === 'config' ? '正在保存…' : '保存配置'
-              )
-            )
-          ),
-          h('div', { className: 'em-card' },
-            h('div', { className: 'em-list-head' },
-              h('h2', null, '已识别的模板文件'),
+            h('div', { className: 'em-list-head', style: { marginTop: '4px' } },
+              h('span', { className: 'em-label' }, '已识别模板'),
               h('span', { className: 'em-count' }, templates.length + ' 个')
             ),
-            h('p', { className: 'em-desc', style: { marginTop: '4px' } }, '仅统计模板文件夹中的文档模板（.docx / .dotx / .doc / .dotm / .pdf）；此列表只读，不会修改原文件。'),
             h(TemplateFolderList, { items: templates, folder: configValue.templateFolder })
+          ),
+          renderUpdateCard(),
+          h('div', { className: 'em-actions' },
+            h('button', { type: 'button', className: 'em-btn', disabled: busy !== '', onClick: function () { refresh(false); } }, '刷新'),
+            h('button', { type: 'button', className: 'em-btn em-btn-primary', disabled: busy !== '', onClick: saveConfig },
+              busy === 'config' ? h(Spinner) : null,
+              busy === 'config' ? '正在保存…' : '保存配置'
+            )
           )
         );
       }
@@ -416,22 +372,13 @@ window.__ModuleLoader__.load({
           h('div', { className: 'em-head' },
             h('div', null,
               h('h1', { className: 'em-title' }, h(EngineModeIcon, { size: 20 }), '工程模式 · 控制台'),
-              h('p', { className: 'em-sub' }, '调整插件配置，指定论文模板文件夹并扫描可用模板。')
+              h('p', { className: 'em-sub' }, '统一配置：行为开关、自定义指引与论文模板、版本与更新。')
             ),
             h('button', { type: 'button', className: 'em-btn', onClick: goBack }, '返回会话')
           ),
           notice ? h('div', { className: 'em-alert em-alert-ok', role: 'status' }, notice) : null,
           error ? h('div', { className: 'em-alert em-alert-error', role: 'alert' }, error) : null,
-          h('div', { className: 'em-tabs', role: 'tablist', 'aria-label': '工程模式控制台' },
-            tabs.map(function (item) {
-              return h('button', {
-                key: item.id, type: 'button', role: 'tab', className: 'em-tab', 'data-active': tab === item.id ? 'true' : 'false',
-                'aria-selected': tab === item.id, onClick: function () { clearMessages(); setTab(item.id); },
-              }, item.label);
-            })
-          ),
-          tab === 'config' ? renderConfig() : null,
-          tab === 'templates' ? renderTemplates() : null
+          renderConfig()
         )
       );
     }
@@ -759,7 +706,7 @@ window.__ModuleLoader__.load({
     function TeamsEntry(props) {
       const sessionId = props.sessionId;
       const openTeams = props.openTeams;
-      const [teams, setTeams] = useState(null);
+      const [count, setCount] = useState(0);
       const known = useRef(null);
       useEffect(function () {
         let alive = true;
@@ -769,16 +716,16 @@ window.__ModuleLoader__.load({
             const res = await apiRequest('/teams?sessionId=' + encodeURIComponent(sessionId));
             if (!alive) return;
             const list = Array.isArray(res.teams) ? res.teams : [];
-            setTeams(list);
+            setCount(list.length);
             const ids = list.map(function (t) { return t.id; });
             if (known.current === null) {
               known.current = new Set(ids);
             } else {
               const fresh = list.filter(function (t) { return !known.current.has(t.id); });
               ids.forEach(function (id) { if (known.current) known.current.add(id); });
-              if (fresh.length && typeof openTeams === 'function') openTeams(fresh[0].id);
+              if (fresh.length && typeof openTeams === 'function') openTeams();
             }
-          } catch (error) { /* keep last known state; retry next tick */ }
+          } catch (error) { /* keep last state; retry next tick */ }
         }
         tick();
         timer = setInterval(function () {
@@ -786,12 +733,11 @@ window.__ModuleLoader__.load({
         }, 4000);
         return function () { alive = false; if (timer) clearInterval(timer); };
       }, [sessionId]);
-      if (!teams || !teams.length) return null;
       return h('button', {
         type: 'button', className: 'tms-entry-btn',
-        title: '在右侧栏打开工程模式小队可视化',
-        onClick: function () { if (typeof openTeams === 'function') openTeams(teams[0].id); },
-      }, '小队(' + teams.length + ')');
+        title: '在右侧栏打开工程模式小队可视化（关系图 + 成员状态）',
+        onClick: function () { if (typeof openTeams === 'function') openTeams(); },
+      }, '小队可视化' + (count ? ' (' + count + ')' : ''));
     }
 
     function apply(ctx) {
@@ -817,7 +763,7 @@ window.__ModuleLoader__.load({
               canOpen: function (address) { return parseTeamAddress(address) !== null; },
               title: function (address) {
                 const teamId = parseTeamAddress(address);
-                return teamId ? '小队 · ' + teamId : '小队可视化';
+                return teamId && teamId !== '__current__' ? '小队 · ' + teamId : '小队可视化';
               },
             });
           });
@@ -836,8 +782,8 @@ window.__ModuleLoader__.load({
                 order: 56,
                 inject: function () {
                   return {
-                    openTeams: function (teamId) {
-                      try { native.sidebarRight.openResource(teamAddress(teamId), { kind: TEAMS_TAB_KIND }); }
+                    openTeams: function () {
+                      try { native.sidebarRight.openResource(teamAddress('__current__'), { kind: TEAMS_TAB_KIND }); }
                       catch (error) { /* sidebar unavailable in this host */ }
                     },
                   };
