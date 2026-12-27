@@ -82,6 +82,12 @@
                 ## 七、歧义与分歧必须提问（强制预置注入）
                 - 在遇到任何可能存在分歧、歧义、不确定、多解或需要取舍的地方，必须先向使用者提问（优先使用 `ask_user_question` 工具；不可用时在回复中明确列出问题、选项与影响），得到使用者明确回复后再继续任务。
                 - 不得擅自假设、替使用者做决定，也不得在未得到回复前执行可能受该分歧影响的操作；仅当事实可由工作区、任务书或工具回读直接确定且不存在任何歧义或分歧时，才可无需提问直接继续。
+                ## 八、成员池与主对话职责（每任务强制）
+                - 主对话（队长）只负责三件事：①据任务内容生成或复用小队成员；②把具体工作分发给小队成员（核心 `subagent` + `engine_team_*`）；③汇总并汇报最终成果。主对话不亲自执行建模、绘图、检索、写作等实质工作，除非操作者明确要求它本人来做。
+                - 每个任务开始先调用 `engine_member_list` 查看成员池：
+                  - 已有“活跃/待命”的可用成员：禁止新建成员；把本次需要的成员用 `engine_member_status` 置 active，其余置 standby，再用 `engine_team_create` 以这些池内成员组队分发。成员必须来自成员池，`engine_team_create` 会拒绝池外成员。
+                  - 没有可用成员：依据任务内容推理生成成员候选（名称/角色/职责），逐个用 `ask_user_question` 询问操作者是否应用（可先用 `engine_member_propose` 校验）；操作者同意的用 `engine_member_apply` 加入成员池（active），再组队。
+                - 任务结束把不再需要的成员用 `engine_member_status` 置 standby 保留待命，不要删除；下次任务优先复用。
           - id: progress-updates
             name: '@deepseek-ai/dsh-progress-updates'
           - id: agent-instructions

@@ -9,6 +9,8 @@ description: Native complex-task team division using DSH subagents and dsh-engin
 
 ## 组队
 
+> 成员来自工作区共享成员池：先 `engine_member_list`。已有活跃/待命成员**禁止新建**，按需 `engine_member_status` 置 active/standby 复用；无可用成员时据任务生成候选、逐个 `ask_user_question` 询问后 `engine_member_apply` 加入。`engine_team_create` 拒绝池外成员。主对话只做协调分发与汇报。
+
 1. 把复杂目标拆成有明确输入、输出和验收标准的角色任务，例如设计、建模、写作、独立审查。
 2. 调用 `engine_team_create`，给出稳定 `teamId`、任务标题和成员 ID。成员名使用简短字母/数字/中文标识。
 3. 对每个可并行任务调用核心 `subagent`，在任务说明中写入：

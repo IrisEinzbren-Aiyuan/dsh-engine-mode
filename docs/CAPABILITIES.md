@@ -28,6 +28,7 @@
 | 科研写作 | 选题、检索、精读、综述、中英文论文、引用格式、投稿、审稿回复 | 内置 75 个 research-writing 技能 | 可溯源引用、证据表、格式审计 |
 | 小队协作 | 复杂任务分角色、并行子代理、成员信箱、广播、共享产物；消息/产物可用 `refs` 引用关联数据 | `engine_team_*` + 核心 `subagent` | 消息、成员状态、artifact SHA-256、ref |
 | 小队可视化 | 会话右侧边栏面板，展示成员分工、各自产物与成员间通讯（定向/广播）；建立小队时自动打开 | `client.js` + `/teams`、`/team` 接口（`lib/teams.mjs`） | 实时轮询工作区 `.dsh-engine-mode/teams/` 的分工与消息 |
+| 小队成员池 | 工作区共享成员池（活跃/待命，跨任务复用）；已有可用成员则禁止新建、无可用才新建；主对话只分发与汇报 | 原生 `engine_member_list/propose/apply/status` + 预设人设规则 | 成员状态、复用/待命、最终成果汇报 |
 | 跨对话记忆 | 在同一工作区保存和检索项目决策、约定、风险、待办；默认返回紧凑 `ref` 摘要，可带 `refs` 关联其他工具数据 | `engine_memory_*` | 记忆记录 ID、ref、更新时间、当前证据复核 |
 | 论文模板套用 | 从操作者指定的模板文件夹中自动匹配最合适的模板，复制副本后套用（不修改模板原文件）；存在多个候选无法确定时先询问 | `document-format-studio` 技能 + 控制台「自定义与模板」 | 匹配的模板、副本套用、Office 渲染复核 |
 | 本地 Git | 状态、差异、日志、初始化、明确授权的检查点；checkpoint 可直接引用 artifact refs | `engine_git` | 命令输出、提交结果 |
@@ -74,6 +75,13 @@
 - 控制台「基础配置」新增「版本与更新」：显示当前版本（`GET /state` 的 `version`）与最新发布，提供「检查更新」「下载更新」与「自动获取更新」（`autoUpdate`）开关。
 - `autoUpdate=true` 时，`engine-mode-console` 插件在启动/打开控制台时检查 `IrisEinzbren-Aiyuan/dsh-engine-mode` 的 latest release，并将新版发布包下载到 `<DSH_HOME>/engine-mode/updates/<version>/` 暂存；**不覆盖运行中的插件**，重启/重载 DSH 后生效。
 - 下载仅允许 https 且 GitHub 主机白名单；未鉴权、不保存凭据；检查结果缓存 10 分钟。详见 [PROTOCOL.md §10](PROTOCOL.md)。
+
+### 3.4 小队成员池与主对话协调（v2.7.0）
+
+- 工作区共享「小队成员池」（`.dsh-engine-mode/members.json`），成员状态 `active`（活跃）/`standby`（待命）/`released`（退出），跨任务/小队复用。
+- 每个任务先 `engine_member_list`：**已有活跃/待命成员则禁止新建**，按需置 active、其余 standby 复用；**无可用成员**时才据任务内容生成候选、逐个 `ask_user_question` 询问后 `engine_member_apply` 加入。
+- 主对话（队长）只负责「生成/复用成员 → 分发任务给成员（核心 `subagent` + `engine_team_*`）→ 汇总汇报最终成果」，不亲自执行实质工作（除非操作者明确要求）。
+- 强制点：`engine_member_propose`/`engine_member_apply` 在已有可用成员时拒绝；`engine_team_create` 拒绝池外成员。详见 [PROTOCOL.md §11](PROTOCOL.md)。
 
 ## 4. 典型场景
 

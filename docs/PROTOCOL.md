@@ -188,6 +188,19 @@ export function apply(ctx) { applyNative(ctx, defineTool) }
 `engine_ref` 输入 `{ "refs": ["..."], "detail": "summary" }`；`detail:"full"` 返回完整记录/档案内容，默认 `summary` 以节省 token。单个 ref 解析失败时该项返回 `{ "ref": "...", "error": "..." }`，不中断其余 refs。`engine_team_send`、`engine_team_artifact`、`engine_memory_write` 接受可选 `refs` 数组并持久化；`engine_git` checkpoint 直接解析 artifact refs；`engine_memory_search` 默认返回紧凑 refs/snippets。
 
 
+### 2.5 成员池工具（v2.7.0）
+
+工作区共享小队成员池，跨任务/小队复用。成员状态：`active`（活跃/在用）、`standby`（待命/可用）、`released`（已退出，不可用）。
+
+| 工具 | 用途 |
+|---|---|
+| `engine_member_list` | 列出成员池（可按 `status` 过滤）；返回 `hasUsable`（是否已有活跃/待命成员）、`usable` 计数与成员摘要 |
+| `engine_member_propose` | 校验据任务内容生成的候选成员；当已有可用成员时**拒绝**（禁止新建） |
+| `engine_member_apply` | 把操作者确认的候选加入成员池（默认 `active`，可 `status:"standby"`）；已有可用成员时**拒绝** |
+| `engine_member_status` | 设置成员状态：`active` / `standby` / `released`；暂不需要的置 `standby` 待命、不删除 |
+
+`engine_team_create` 在成员池存在时会校验：成员必须来自「活跃/待命」的可用成员，禁止绕过成员池新建。
+
 ## 3. 工作区数据协议
 
 根目录：当前 agent 工作区的 `.dsh-engine-mode/`。
@@ -241,6 +254,20 @@ export function apply(ctx) { applyNative(ctx, defineTool) }
 - `events`：启用、提交、审查、禁用记录
 
 `check` 仅在任务开启、状态为 `approved`、任务书未变化、交付物路径集合一致且每个 SHA-256 匹配时退出 0。
+
+### 3.4 成员池 `members.json`（v2.7.0）
+
+```json
+{
+  "schemaVersion": 1,
+  "members": [
+    { "name": "cad", "role": "SolidWorks 建模", "description": "...", "status": "active", "createdAt": "ISO-8601", "updatedAt": "ISO-8601", "lastTaskId": "task-01" }
+  ],
+  "updatedAt": "ISO-8601"
+}
+```
+
+写入采用同目录临时文件 + rename 原子替换。`status` 为 `active` / `standby` / `released`。
 
 ## 4. 内置外部接口
 
@@ -420,3 +447,12 @@ description: ...
 
 ### 10.2 生效方式
 暂存的更新包需由操作者手动安装（解压覆盖插件目录）并重启/重载 DSH 后生效。本功能不自动替换正在加载的插件文件，避免运行期覆盖的风险。`updates/` 位于本机 `<DSH_HOME>/engine-mode/`，可安全删除已应用的历史包。
+
+## 11. 成员池与主对话协调（v2.7.0）
+
+- 主对话（队长）只负责：①据任务内容生成/复用小队成员；②把具体工作分发给成员（核心 `subagent` + `engine_team_*`）；③汇总并汇报最终成果。不亲自执行建模/绘图/检索/写作等实质工作（除非操作者明确要求）。
+- 每个任务：先 `engine_member_list`。
+  - 若已有可用成员（`active`/`standby`）→ 禁止新建；按需用 `engine_member_status` 把本次需要的置 `active`、其余置 `standby`，用池内成员 `engine_team_create` 组队分发。
+  - 若无可用成员 → 据任务内容推理生成成员候选（名称/角色/职责），逐个 `ask_user_question` 询问（可先 `engine_member_propose` 校验）；操作者同意的用 `engine_member_apply` 加入（`active`），再组队。
+  - 任务结束把不再需要的成员 `engine_member_status` 置 `standby`，保留待命、不删除。
+- 强制点：`engine_member_propose` / `engine_member_apply` 在已有可用成员时拒绝；`engine_team_create` 拒绝池外成员。规则由 `cordis.patch.yml` 人设「成员池与主对话职责」强制注入。

@@ -76,7 +76,7 @@ test('checkForUpdate compares installed version against latest', async () => {
 })
 
 test('readCurrentVersion matches the package version', () => {
-  assert.equal(readCurrentVersion(), '2.6.0')
+  assert.equal(readCurrentVersion(), '2.7.0')
 })
 
 test('downloadUpdateAsset stages the package under DSH_HOME and describeStaged finds it', async (t) => {

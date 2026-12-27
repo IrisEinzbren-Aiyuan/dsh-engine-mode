@@ -11,7 +11,7 @@ const json = (path) => JSON.parse(read(path));
 test('manifest is self-contained and localized metadata is valid', () => {
   const manifest = json('package.json');
   assert.equal(manifest.name, 'dsh-engine-mode');
-  assert.equal(manifest.version, '2.6.0');
+  assert.equal(manifest.version, '2.7.0');
   assert.equal(manifest.dependencies, undefined);
   assert.equal(manifest.optionalDependencies, undefined);
   assert.equal(manifest.dsh.bundle.patch, './cordis.patch.yml');
@@ -126,6 +126,17 @@ test('engine-mode ships GitHub auto-update in the console basic config', () => {
   assert.match(client, /自动获取更新/);
   assert.ok(json('package.json').scripts['test:update']);
   assert.match(read('docs/PROTOCOL.md'), /\/engine-mode-console\/api\/update/);
+});
+
+test('engine-mode ships the workspace squad member pool and coordinator rules', () => {
+  const native = read('lib/native.mjs');
+  for (const tool of ['engine_member_list', 'engine_member_propose', 'engine_member_apply', 'engine_member_status']) {
+    assert.match(native, new RegExp("register\\('" + tool + "'"));
+  }
+  assert.match(native, /不在可用成员池/);
+  assert.match(read('cordis.patch.yml'), /成员池与主对话职责/);
+  assert.match(read('docs/PROTOCOL.md'), /members\.json/);
+  assert.match(read('docs/PROTOCOL.md'), /engine_member_apply/);
 });
 
 test('all local skills have frontmatter and required scripts exist', () => {

@@ -8,7 +8,7 @@
 |---|---|
 | 插件名 | `dsh-engine-mode` |
 | 预设 | `engine-mode` / 工程模式 |
-| 版本 | 2.6.0 |
+| 版本 | 2.7.0 |
 | 宿主要求 | DSH ≥ 0.2.2-rc.2，Node ≥ 22.19.0 |
 | 平台 | Windows（`win32`） |
 | 许可 | 原创代码 MIT；内嵌第三方组件保留各自许可 |
@@ -16,6 +16,11 @@
 详细文档：[能力说明](./docs/CAPABILITIES.md) · [协议参考](./docs/PROTOCOL.md) · [第三方归属](./THIRD_PARTY_NOTICES.md)
 
 ![工程模式工作流示意](./docs/preview.svg)
+
+## 版本亮点（v2.7.0）
+
+- **工作区共享「小队成员池」**：成员跨任务/小队复用（状态：活跃 / 待命），存于 `.dsh-engine-mode/members.json`。每个任务开始先 `engine_member_list`：**已有可用成员则禁止新建**，按需把成员置「活跃」、其余置「待命」并复用；**没有可用成员时**才据任务内容生成成员候选、**逐个** `ask_user_question` 询问后 `engine_member_apply` 加入。
+- **主对话只做协调**：主对话（队长）只负责「生成/复用成员 → 分发任务给成员（核心 `subagent` + `engine_team_*`）→ 汇总汇报最终成果」，不亲自执行建模/绘图/检索/写作等实质工作（除非操作者明确要求）。`engine_team_create` 会校验成员必须来自可用成员池。
 
 ## 版本亮点（v2.6.0）
 
@@ -68,6 +73,7 @@
 | Office | 内置 `office` 模块（`office_open/status/read/edit/render/save/close/help`） | Word / Excel / PowerPoint（Microsoft Office 或 WPS）COM 自动化；本地 `OfficeHelper.cs` 首次编译约 1 秒并缓存；保存前先 `office_render` 复核 |
 | 小队分工与互通 | 原生 `engine_team_create/send/inbox/artifact/status` + DSH 核心 `subagent` | 成员通过定向消息或 `to:"*"` 广播互通；消息与产物可携带 `refs` 引用共享数据；产物登记 SHA-256 并返回 `artifact:<teamId>/<name>`；不调用外部 `dag_*` |
 | 小队可视化 | 会话右侧边栏「小队可视化」面板（`client.js`）+ Host 接口 `/teams`、`/team` | 关系图（SVG 节点连线）+ 成员当前状态（活跃/待处理/空闲/未发言/已完成）；建队时自动打开；实时轮询工作区 `.dsh-engine-mode/teams/` 的分工、状态与通讯 |
+| 小队成员池 | 工作区共享成员池（活跃/待命，跨任务复用）；有可用成员禁止新建、无可用才新建；主对话只分发与汇报 | 原生 `engine_member_list/propose/apply/status` + 预设人设规则 | 成员状态、复用/待命、最终成果汇报 |
 | 自动更新 | 控制台「基础配置」检查并从 GitHub latest release 下载新版发布包到本机暂存，重启/重载 DSH 后生效；不覆盖运行中的插件 | `lib/update.mjs` + `/update`、`/update/download` | 当前/最新版本、是否有更新、暂存路径 |
 | 跨对话记忆 | 原生 `engine_memory_write/search/read` | 同一工作区 `.dsh-engine-mode/memory/`；按标题/正文/标签检索，默认返回紧凑 `ref`/摘要，`detail:"full"` 取详细片段；可带 `refs` 关联小队产物/审核/模板；记忆须回查当前文件与 Git |
 | 本地 Git | 原生 `engine_git` | `status` / `diff` / `log` / `init` / `checkpoint`；`checkpoint` 接受 `files` 和/或 `refs`（解析 `artifact:<teamId>/<name>`，无需重复路径）；`init`、`checkpoint` 必须 `approve:true`；不暴露 push/reset/rebase |
@@ -349,6 +355,7 @@ npm test
 - v2.4.0：移除模板蒸馏与文风蒸馏（`docx_profile.py` / `pdf_profile.py` / `style_profile.py`、`/learn/*`、`/delete`、`modelDistillation`、`formats/`、`styles/`、`profile:` ref）；新增「模板文件夹」配置（`templateFolder`）与 `/state`+`/config` 接口，会话自动匹配并复制副本套用模板、不修改模板原文件。
 - v2.5.0：插件自身实现语言统一为 JavaScript（`review_gate.py` → `review_gate.js`）；文档与测试相应更新；`package.json` 版本 2.5.0。
 - v2.6.0：新增右侧边栏「小队可视化」面板（关系图 + 成员状态）与 Host 只读接口 `/engine-mode-console/api/teams`、`/team`（`lib/teams.mjs`）；控制台「基础配置」新增「版本与更新」与 `autoUpdate`（`lib/update.mjs` + `/update`、`/update/download`），从 GitHub latest release 检查并下载新版发布包到 `<DSH_HOME>/engine-mode/updates/` 暂存，不覆盖运行中插件、重启/重载生效，未鉴权、不保存凭据；`dsh.client.inject` 增加 `@deepseek-ai/dsh-client-ui-sidebar-right`（缺失时该面板不激活，不影响其余功能）；既有小队/记忆/审核数据无需迁移。
+- v2.7.0：新增工作区共享「小队成员池」与主对话协调规则——每任务先 `engine_member_list`；有可用成员则禁止新建、按需置 active/待命并复用，无可用才据任务内容生成候选并逐个 `ask_user_question` 询问后 `engine_member_apply`；主对话只负责分发与汇报；成员池存 `.dsh-engine-mode/members.json`；`engine_team_create` 校验成员来自可用成员池。
 
 ## 许可证与致谢
 

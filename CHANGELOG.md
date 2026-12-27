@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.7.0
+
+- 新增**工作区共享「小队成员池」**（`lib/native.mjs`）：成员跨任务/小队复用，状态 `active`（活跃）/`standby`（待命）/`released`（退出），存于 `.dsh-engine-mode/members.json`。新增原生工具 `engine_member_list`、`engine_member_propose`、`engine_member_apply`、`engine_member_status`。
+- **强制复用 / 禁止新建**：只要成员池存在「活跃/待命」的可用成员，`engine_member_propose` 与 `engine_member_apply` 均拒绝新建；`engine_team_create` 校验成员必须来自可用成员池（池存在时拒绝池外成员）。暂不需要的成员用 `engine_member_status` 置 `standby` 待命、不删除。
+- **主对话只做协调**：`cordis.patch.yml` 人设新增「成员池与主对话职责」——主对话只负责据任务内容生成/复用成员、把工作分发给成员（核心 `subagent` + `engine_team_*`）、汇总汇报最终成果；每个任务先 `engine_member_list`，无可用成员时生成候选并逐个 `ask_user_question` 询问后 `engine_member_apply`。
+- 新增 `test/native.test.mjs` 成员池用例；版本提升至 2.7.0。
+
 ## 2.6.0
 
 - 新增**自动从 GitHub 获取更新**（集成在控制台「基础配置」）：新增 `lib/update.mjs`（版本比较、GitHub latest release 检查、下载到暂存）与 Host 路由 `GET /engine-mode-console/api/update`、`POST /engine-mode-console/api/update/download`；新增配置项 `autoUpdate`（默认 `false`），插件启动与控制台打开时自动检查，并把发布包下载到 `<DSH_HOME>/engine-mode/updates/<version>/` 暂存，**不覆盖运行中的插件**，重启/重载 DSH 后生效。

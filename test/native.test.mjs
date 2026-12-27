@@ -141,3 +141,36 @@ test('engine-mode injects template folder guidance with detected templates', asy
   assert.match(section.text, /学校论文模板\.docx/);
   assert.match(section.text, /严禁修改|禁止修改/);
 });
+
+test('workspace squad member pool enforces reuse, standby and no-new-when-usable', async (t) => {
+  const h = await harness();
+  t.after(h.cleanup);
+  // Empty pool at first.
+  let list = await h.call('engine_member_list', {});
+  assert.equal(list.hasUsable, false);
+  // Propose + apply new members when there are none usable.
+  const prop = await h.call('engine_member_propose', { taskId: 'task-1', candidates: [{ name: 'cad', role: '建模' }, { name: 'reviewer', role: '审查' }] });
+  assert.equal(prop.requiresUserApproval, true);
+  assert.equal(prop.candidates.length, 2);
+  const applied = await h.call('engine_member_apply', { taskId: 'task-1', members: [{ name: 'cad', role: '建模' }, { name: 'reviewer', role: '审查' }] });
+  assert.equal(applied.added.length, 2);
+  assert.equal(applied.usable, 2);
+  // Team must be built from pool members.
+  await h.call('engine_team_create', { teamId: 't-1', title: 'T', members: ['cad', 'reviewer'] });
+  await assert.rejects(() => h.call('engine_team_create', { teamId: 't-2', title: 'T2', members: ['stranger'] }), /不在可用成员池/);
+  // When usable members exist, new members are forbidden.
+  await assert.rejects(() => h.call('engine_member_propose', { candidates: [{ name: 'writer' }] }), /已有可用小队成员/);
+  await assert.rejects(() => h.call('engine_member_apply', { members: [{ name: 'writer' }] }), /已有可用小队成员/);
+  // Standby keeps the member in the pool.
+  const st = await h.call('engine_member_status', { names: ['reviewer'], status: 'standby' });
+  assert.equal(st.updated[0].status, 'standby');
+  list = await h.call('engine_member_list', {});
+  assert.equal(list.hasUsable, true);
+  // Releasing all frees the pool for new members again.
+  await h.call('engine_member_status', { names: ['cad', 'reviewer'], status: 'released' });
+  list = await h.call('engine_member_list', {});
+  assert.equal(list.hasUsable, false);
+  const applied2 = await h.call('engine_member_apply', { members: [{ name: 'writer', role: '写作' }] });
+  assert.equal(applied2.added.length, 1);
+});
+

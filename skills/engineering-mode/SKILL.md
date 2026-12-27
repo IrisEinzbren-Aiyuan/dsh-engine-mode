@@ -50,3 +50,9 @@ description: Main router for self-contained engineering tasks using embedded Sol
 ## 5. 写作与审核汇合
 
 论文或技术报告包含工程结果时，先固定模型/仿真证据，再写作。引用只来自真实检索/Zotero；论文格式套用从操作者指定的“模板文件夹”中匹配模板、复制副本后套用，不修改模板原文件（见 `document-format-studio`）。操作者开启审核后，最终交付必须通过 `engineering-review` 的哈希门禁。
+
+## 6. 成员池与主对话协调（每任务强制）
+
+- 主对话（队长）只负责：①据任务内容生成或复用小队成员；②把具体工作分发给成员（核心 `subagent` + `engine_team_*`）；③汇总并汇报最终成果。不亲自执行建模/绘图/检索/写作等实质工作（除非操作者明确要求）。
+- 每个任务先 `engine_member_list`：有活跃/待命成员→禁止新建，按需 `engine_member_status` 置 active、其余 standby，用池内成员 `engine_team_create` 组队分发；无可用成员→据任务生成候选、逐个 `ask_user_question` 询问（可先 `engine_member_propose` 校验），同意后 `engine_member_apply` 再组队。
+- 任务结束把不需要的成员置 `standby` 待命、不删除。`engine_team_create` 会拒绝池外成员。
