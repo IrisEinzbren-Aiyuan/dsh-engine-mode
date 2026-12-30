@@ -8,7 +8,7 @@
 |---|---|
 | 插件名 | `dsh-engine-mode` |
 | 预设 | `engine-mode` / 工程模式 |
-| 版本 | 1.2.0 |
+| 版本 | 1.3.0 |
 | 宿主要求 | DSH ≥ 0.2.2-rc.2，Node ≥ 22.19.0 |
 | 平台 | Windows（`win32`） |
 | 许可 | 原创代码 MIT；内嵌第三方组件保留各自许可 |
@@ -16,6 +16,13 @@
 详细文档：[能力说明](./docs/CAPABILITIES.md) · [协议参考](./docs/PROTOCOL.md) · [第三方归属](./THIRD_PARTY_NOTICES.md)
 
 ![工程模式工作流示意](./docs/preview.svg)
+
+## 版本亮点（v1.3.0）
+
+- **分发后环境自适应**：启动时重新探测当前机器的宿主运行时（`app.asar` 内的 `@deepseek-ai/dsh-tools` 等）与外部程序路径（node/git/powershell/pwsh/python/py/abaqus/dotnet），写入 `<DSH_HOME>/engine-mode/environment.json`；`defineTool` 运行时从宿主 `app.asar` 加载。
+- **同名工具兼容**：注册工具前检测同名工具，若其它插件已注册同名工具（如 `office_edit`）则跳过本插件同名工具并记录，其余照常注册。
+- **运行调试日志**：新增 `<DSH_HOME>/engine-mode/logs/engine-mode.log`（按大小滚动）+ 可选 stderr；控制台「调试日志」可配置开关/级别并查看最近日志。
+- **DSH 0.4.0-rc 兼容修复**：工具参数对象项显式声明 `additionalProperties`、移除非法 `required: false`。
 
 ## 版本亮点（v1.2.0）
 
@@ -76,7 +83,7 @@
 
 | 能力 | 入口 | 说明 |
 |---|---|---|
-| 自动更新 | 控制台「版本与更新」(`lib/update.mjs` + `/update`、`/update/apply`) | 检查 GitHub latest release 并**安装**（覆盖插件目录）、自动删除安装包与旧包；重启/重载后生效 |
+| 自动更新 | 控制台「版本与更新」(`lib/update.mjs` + `/update`、`/update/apply`) | 检查 GitHub latest release 并**安装**（覆盖前先把当前版本备份到 `<DSH_HOME>/engine-mode/plugin-backups/`，可回退）、自动删除安装包与旧包；重启/重载后生效 |
 | 工程模式控制台 | 左侧栏入口 + `lib/console.mjs` | 单页分组：行为开关 / 自定义与模板 / 版本与更新；`/state`、`/config`、`/teams`、`/team`、`/update*` |
 
 ### 审核模块
@@ -203,7 +210,7 @@
 
 - **行为开关**：「操作者意图优先」「循环审核」「自动获取更新」三个开关，以及「循环审核严格程度」下拉（1 宽松 / 2 标准 / 3 严格 / 4 极严）。
 - **自定义与模板**：编辑「自定义工程指引」（≤8000 字符）；填写论文模板文件夹绝对路径，并只读扫描 `.docx / .dotx / .doc / .dotm / .pdf` 模板清单。
-- **版本与更新**：显示当前/最新版本，提供「检查更新」「安装更新」；安装会覆盖插件目录并自动删除安装包与旧包，重启/重载后生效。
+- **版本与更新**：显示当前/最新版本，提供「检查更新」「安装更新」；安装会**先把当前版本备份到 `<DSH_HOME>/engine-mode/plugin-backups/`** 再覆盖插件目录，并自动删除安装包与旧包，重启/重载后生效（旧对话若因版本代际失效打不开，可回退到备份版本恢复）。
 
 配置写入本机 `<DSH_HOME>/engine-mode/config.json`（未设置 `DSH_HOME` 时为 `~/.dsh/engine-mode/config.json`）。
 

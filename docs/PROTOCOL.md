@@ -341,7 +341,7 @@ description: ...
 - `reviewStrictness`：循环审核严格程度 1–4（默认 2）。写入系统提示词，并作为 `review_gate.js enable --strictness` 的取值；3 档要求 ≥2 个审查角色、≥2 轮方可批准，4 档要求 ≥3 个角色、≥3 轮。
 - `customInstructions`：最多 8000 字符；追加到工程模式系统提示词。
 - `templateFolder`：论文模板文件夹**绝对路径**，空串表示不使用；非空时必须是已存在的目录（`POST /config` 校验）。`lib/native.mjs` 会把该路径与当前扫描到的模板清单注入系统提示词，指导会话自动匹配并复制副本套用，不修改模板原文件。
-- `autoUpdate`：是否自动从 GitHub 仓库获取更新，默认 `false`。为 `true` 时，`engine-mode-console` 插件启动与控制台打开时会检查 `IrisEinzbren-Aiyuan/dsh-engine-mode` 的 latest release，发现新版本即**下载并安装**（覆盖插件目录）并清理安装包与旧包；需重启/重载 DSH 后生效（详见 §10）。
+- `autoUpdate`：是否自动从 GitHub 仓库获取更新，默认 `false`。为 `true` 时，`engine-mode-console` 插件启动与控制台打开时会检查 `IrisEinzbren-Aiyuan/dsh-engine-mode` 的 latest release，发现新版本即**下载并安装**（覆盖前先把当前版本备份到 `<DSH_HOME>/engine-mode/plugin-backups/`）并清理安装包与旧包；需重启/重载 DSH 后生效（详见 §10）。
 - 预设挂载时 `lib/native.mjs` 读取该配置与模板文件夹清单；在 `templateFolder` 非空或有自定义指引/审核开关时注册 `dsh-engine-mode.customization` 系统提示词段（order -49）。配置变更对之后创建的会话生效。
 
 ### 8.5 Host API（`/engine-mode-console/api/*`）
@@ -353,7 +353,7 @@ description: ...
 | `GET /state` | — | `{ ok, version, config, templates }`；`version` 为当前插件版本；`config` 见 8.4；`templates` 为模板文件夹内文档模板清单（`name, path, ext, size, modifiedAt`） |
 | `POST /config` | 任意配置字段子集（`intentGuard` / `reviewLoop` / `reviewStrictness` / `customInstructions` / `templateFolder` / `autoUpdate`） | 校验并原子写入 `config.json`；`templateFolder` 非空时必须是绝对且存在的目录；`autoUpdate` 必须是布尔值；`reviewStrictness` 必须是 1–4 整数；返回 `{ ok, config }` |
 | `GET /engine-mode-console/api/update` | — | 检查 GitHub latest release 并与当前版本比较：`{ ok, current, latest, tag, updateAvailable, changeType, htmlUrl, notes, autoUpdate, checkedAt, error }`；缓存 10 分钟，`?force=1` 强制刷新（见 §10） |
-| `POST /engine-mode-console/api/update/apply` | — | 下载并**安装** latest release（覆盖插件目录），随后删除安装包与旧包；返回 `{ ok, applied, current, latest, changeType, files, removed, message }`（`/update/download` 为同义别名） |
+| `POST /engine-mode-console/api/update/apply` | — | 下载并**安装** latest release（覆盖前先把当前版本备份到 `plugin-backups/`），随后删除安装包与旧包；返回 `{ ok, applied, current, latest, changeType, files, removed, backup, message }`（`/update/download` 为同义别名） |
 
 ### 8.6 模板文件夹扫描
 
@@ -395,7 +395,7 @@ description: ...
 
 ## 10. 自动从 GitHub 获取更新（v2.7.1）
 
-工程模式控制台「版本与更新」区块：显示当前/最新版本、是否可更新，提供「自动获取更新」开关、「检查更新」「安装更新」按钮。基于公开仓库 `IrisEinzbren-Aiyuan/dsh-engine-mode` 的 **latest release**（`https://api.github.com/repos/IrisEinzbren-Aiyuan/dsh-engine-mode/releases/latest`，未鉴权，不保存凭据）。**「安装」会真正覆盖插件目录并清理安装包与旧包**，重启/重载 DSH 后生效。
+工程模式控制台「版本与更新」区块：显示当前/最新版本、是否可更新，提供「自动获取更新」开关、「检查更新」「安装更新」按钮。基于公开仓库 `IrisEinzbren-Aiyuan/dsh-engine-mode` 的 **latest release**（`https://api.github.com/repos/IrisEinzbren-Aiyuan/dsh-engine-mode/releases/latest`，未鉴权，不保存凭据）。**「安装」会先把当前版本备份到 `<DSH_HOME>/engine-mode/plugin-backups/` 再覆盖插件目录，并清理安装包与旧包**，重启/重载 DSH 后生效（旧版本保留在 `plugin-backups` 供回退）。
 
 ### 10.1 版本号规则（VerX.Y.Z）
 
@@ -405,14 +405,14 @@ description: ...
 ### 10.2 行为
 
 - **检查**：`checkForUpdate` 用语义版本比较安装版本（`package.json.version`）与最新 `tag_name`，返回 `updateAvailable` 与 `changeType`。
-- **安装（真正更新）**：`installUpdate` 执行「下载发布包 → `tar` 解压到临时目录 → 覆盖安装到插件根目录（`pluginRoot()`）→ 删除安装包与旧包（清空 `<DSH_HOME>/engine-mode/updates/`）」；完成后需重启/重载 DSH 加载新代码。
+- **安装（真正更新）**：`installUpdate` 执行「下载发布包 → `tar` 解压到临时目录 → **备份当前插件目录到 `<DSH_HOME>/engine-mode/plugin-backups/<版本>-<时间戳>/`（`backupInstalled`，最多保留 10 份）** → 覆盖安装到插件根目录（`pluginRoot()`）→ 删除安装包与旧包（清空 `<DSH_HOME>/engine-mode/updates/`，但**不动 `plugin-backups/`**）」；完成后需重启/重载 DSH 加载新代码。DSH 会话绑定创建它的 preset 代际，覆盖式升级会让旧代际退役，旧对话可能因此打不开，故保留旧版本备份以便回退恢复。
 - **自动**：`autoUpdate=true` 时，插件启动（mount）与控制台打开时自动检查，有新版本时**直接安装**并清理。
 - **手动**：`GET /engine-mode-console/api/update?force=1`（检查）；`POST /engine-mode-console/api/update/apply`（安装，`/update/download` 为同义别名）。
 - **安全**：下载仅允许 `https` 且主机在 GitHub 白名单（`github.com` / `*.githubusercontent.com` / `codeload.github.com` / `release-assets.githubusercontent.com`）；检查结果缓存 10 分钟；解压/覆盖只针对插件根目录，不回写工作区数据。
 
 ### 10.3 生效方式与清理
 
-覆盖安装后重启/重载 DSH 生效。安装成功后自动删除下载的安装包与 `<DSH_HOME>/engine-mode/updates/` 下所有旧包。
+覆盖安装后重启/重载 DSH 生效。安装成功后自动删除下载的安装包与 `<DSH_HOME>/engine-mode/updates/` 下所有旧包，但保留 `<DSH_HOME>/engine-mode/plugin-backups/` 中的旧版本备份（供回退）。
 
 ## 11. 成员池与主对话协调（v2.7.0）
 

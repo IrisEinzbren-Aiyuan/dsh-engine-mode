@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0
+
+- **分发后环境自适应**：插件启动时重新探测当前机器的宿主运行时（`app.asar` 内的 `@deepseek-ai/dsh-tools` 等）与外部程序路径（node/git/powershell/pwsh/python/py/abaqus/dotnet），写入 `<DSH_HOME>/engine-mode/environment.json`（环境探测缓存）。`defineTool` 改为运行时从宿主 `app.asar` 加载，消除 profile 插件对 `@deepseek-ai/*` 的原生 ESM 解析失败。
+- **同名工具兼容**：注册工具前检测同名工具；若其它插件已注册同名工具（如 `office_edit`），则跳过本插件同名工具并记录，其余工具照常注册。
+- **运行调试日志**：新增 `<DSH_HOME>/engine-mode/logs/engine-mode.log`（按大小滚动，写日志绝不影响插件运行）+ 可选 stderr 输出；控制台新增「调试日志」卡片，可配置开关/级别/控制台并查看最近日志；新增 `/logs` 接口与配置项 `logEnabled`/`logLevel`/`logConsole`。
+- **DSH 0.4.0-rc 兼容修复**：工具参数对象项显式声明 `additionalProperties`，移除非法的 `required: false`，使核心工具在严格 `defineTool` 下可正常激活。
+
 ## 1.2.0
 
 - **循环审核严格程度可调（4 档）**：新增配置 `reviewStrictness`（1 宽松 / 2 标准 / 3 严格 / 4 极严）。控制台「行为开关」新增下拉；`lib/customization.mjs` 归一化并 clamp；`/config` 校验 1–4 整数；`lib/native.mjs` 按档位注入提示词并让 `review_gate.js enable --strictness` 生效；`review_gate.js` 对高严格档强制最少角色数与最少复审轮次（3=≥2/≥2，4=≥3/≥3）。

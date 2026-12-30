@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import {
+  backupInstalled,
   checkForUpdate,
   classifyVersionChange,
   cleanupStaged,
@@ -15,6 +16,7 @@ import {
   installUpdate,
   parseVersion,
   pickUpdateAsset,
+  pluginBackupsRoot,
   readCurrentVersion,
   updatesRoot,
 } from '../lib/update.mjs'
@@ -80,7 +82,7 @@ test('checkForUpdate compares installed version against latest', async () => {
 })
 
 test('readCurrentVersion matches the package version', () => {
-  assert.equal(readCurrentVersion(), '1.2.0')
+  assert.equal(readCurrentVersion(), '1.3.0')
 })
 
 test('downloadUpdateAsset stages the package under DSH_HOME and describeStaged finds it', async (t) => {
@@ -161,5 +163,44 @@ test('installUpdate overwrites the plugin dir and cleans staged installers/packa
   assert.equal(existsSync(join(home, 'engine-mode', 'updates', '0.0.1')), false)
   assert.deepEqual(readdirSync(updatesRoot()), [])
   assert.ok(result.removed.length >= 1)
+  // The version being replaced is archived before the overwrite and kept.
+  assert.ok(result.backup)
+  assert.ok(result.backup.path.startsWith(pluginBackupsRoot()))
+  assert.equal(readFileSync(join(result.backup.path, 'client.js'), 'utf8'), '// old build\n')
+  assert.ok(existsSync(join(result.backup.path, 'stale.txt')))
+})
+
+test('backupInstalled archives the installed version and cleanupStaged never deletes it', async (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'engine-home-'))
+  const inst = mkdtempSync(join(tmpdir(), 'engine-inst-'))
+  const empty = mkdtempSync(join(tmpdir(), 'engine-empty-'))
+  const prev = process.env.DSH_HOME
+  process.env.DSH_HOME = home
+  t.after(() => {
+    if (prev === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prev
+    for (const d of [home, inst, empty]) rmSync(d, { recursive: true, force: true })
+  })
+  writeFileSync(join(inst, 'package.json'), JSON.stringify({ name: 'dsh-engine-mode', version: '2.6.0' }), 'utf8')
+  writeFileSync(join(inst, 'client.js'), '// 2.6.0 build\n', 'utf8')
+
+  const backup = await backupInstalled(inst)
+  assert.ok(backup)
+  assert.equal(backup.version, '2.6.0')
+  assert.ok(backup.files >= 2)
+  assert.ok(backup.path.startsWith(pluginBackupsRoot()))
+  assert.equal(readFileSync(join(backup.path, 'client.js'), 'utf8'), '// 2.6.0 build\n')
+  assert.equal(JSON.parse(readFileSync(join(backup.path, 'package.json'), 'utf8')).version, '2.6.0')
+
+  // An empty / missing target has nothing to archive.
+  assert.equal(await backupInstalled(empty), null)
+  assert.equal(await backupInstalled(join(home, 'does-not-exist')), null)
+
+  // cleanupStaged() only clears updates/ — the plugin-backups archive survives.
+  mkdirSync(join(home, 'engine-mode', 'updates', 'x'), { recursive: true })
+  writeFileSync(join(home, 'engine-mode', 'updates', 'x', 'pkg.tgz'), 'old', 'utf8')
+  await cleanupStaged()
+  assert.deepEqual(readdirSync(updatesRoot()), [])
+  assert.ok(existsSync(join(backup.path, 'client.js')))
 })
 

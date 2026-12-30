@@ -151,6 +151,8 @@ window.__ModuleLoader__.load({
       const [version, setVersion] = useState('');
       const [updateInfo, setUpdateInfo] = useState(null);
       const [updateBusy, setUpdateBusy] = useState('');
+      const [logText, setLogText] = useState('');
+      const [logBusy, setLogBusy] = useState('');
       const alive = useRef(true);
 
       useEffect(function () {
@@ -164,7 +166,7 @@ window.__ModuleLoader__.load({
         try {
           const res = await apiRequest('/state');
           if (!alive.current) return;
-          setData({ templates: res.templates || [] });
+          setData({ templates: res.templates || [], logFile: res.logFile || '' });
           if (typeof res.version === 'string') setVersion(res.version);
           setConfig(res.config);
         } catch (err) {
@@ -195,6 +197,9 @@ window.__ModuleLoader__.load({
             customInstructions: (config && config.customInstructions) || '',
             templateFolder: (config && config.templateFolder) || '',
             autoUpdate: !!(config && config.autoUpdate),
+            logEnabled: !!(config && config.logEnabled),
+            logLevel: (config && config.logLevel) || 'info',
+            logConsole: !!(config && config.logConsole),
           };
           const res = await apiRequest('/config', { method: 'POST', body: payload });
           if (!alive.current) return;
@@ -266,7 +271,7 @@ window.__ModuleLoader__.load({
       }
 
       const templates = (data && data.templates) || [];
-      const configValue = config || { intentGuard: true, reviewLoop: false, reviewStrictness: 2, customInstructions: '', templateFolder: '', autoUpdate: false };
+      const configValue = config || { intentGuard: true, reviewLoop: false, reviewStrictness: 2, customInstructions: '', templateFolder: '', autoUpdate: false, logEnabled: true, logLevel: 'info', logConsole: false };
 
       const UPDATE_TYPE_LABEL = { major: '大更新', minor: '中更新', patch: '小更新' };
       function renderUpdateCard() {
@@ -311,6 +316,50 @@ window.__ModuleLoader__.load({
             checked: !!checked,
             onChange: function (event) { apply(event.target.checked); },
           })
+        );
+      }
+
+      function loadLogs() {
+        setLogBusy('load');
+        apiRequest('/logs?lines=300').then(function (res) {
+          if (!alive.current) return;
+          setLogText((res && res.content) || '（暂无日志）');
+        }).catch(function (err) {
+          if (alive.current) setLogText('读取日志失败：' + String(err && err.message ? err.message : err));
+        }).finally(function () {
+          if (alive.current) setLogBusy('');
+        });
+      }
+
+      function renderLogCard() {
+        const logFile = (data && data.logFile) || '';
+        return h('div', { className: 'em-card' },
+          h('h2', null, '调试日志'),
+          h('p', { className: 'em-desc' }, '把插件运行日志写入本机日志文件，便于排查问题；按大小滚动保留，写日志绝不影响插件运行。'),
+          switchRow('em-log-enabled', '记录运行日志', '关闭后不再写入日志文件（保存或重启后生效）。', configValue.logEnabled, function (v) { setConfig(function (c) { return Object.assign({}, c, { logEnabled: v }); }); }),
+          switchRow('em-log-console', '同时输出到控制台', '额外把日志写到进程 stderr，便于实时观察。', configValue.logConsole, function (v) { setConfig(function (c) { return Object.assign({}, c, { logConsole: v }); }); }),
+          h('div', { className: 'em-field', style: { marginTop: '14px' } },
+            h('label', { className: 'em-label', htmlFor: 'em-log-level' }, '日志级别'),
+            h('select', {
+              id: 'em-log-level',
+              value: String(configValue.logLevel || 'info'),
+              style: { padding: '6px 8px', borderRadius: '6px', border: '1px solid #c9cdd4', background: '#fff', minWidth: '180px' },
+              onChange: function (event) { var v = event.target.value; setConfig(function (c) { return Object.assign({}, c, { logLevel: v }); }); },
+            },
+              h('option', { value: 'debug' }, 'debug · 最详细'),
+              h('option', { value: 'info' }, 'info · 默认'),
+              h('option', { value: 'warn' }, 'warn · 仅警告与错误'),
+              h('option', { value: 'error' }, 'error · 仅错误')
+            ),
+            h('span', { className: 'em-help' }, logFile ? ('日志文件：' + logFile) : '日志文件位于 <DSH_HOME>/engine-mode/logs/engine-mode.log')
+          ),
+          h('div', { className: 'em-actions', style: { marginTop: '8px' } },
+            h('button', { type: 'button', className: 'em-btn', disabled: logBusy !== '', onClick: loadLogs },
+              logBusy === 'load' ? h(Spinner) : null,
+              logBusy === 'load' ? '读取中…' : '查看最近日志'
+            )
+          ),
+          logText ? h('textarea', { className: 'em-textarea', readOnly: true, value: logText, style: { marginTop: '8px', minHeight: '160px', fontFamily: 'ui-monospace, monospace', fontSize: '12px' } }) : null
         );
       }
 
@@ -372,6 +421,7 @@ window.__ModuleLoader__.load({
             ),
             h(TemplateFolderList, { items: templates, folder: configValue.templateFolder })
           ),
+          renderLogCard(),
           renderUpdateCard(),
           h('div', { className: 'em-actions' },
             h('button', { type: 'button', className: 'em-btn', disabled: busy !== '', onClick: function () { refresh(false); } }, '刷新'),
