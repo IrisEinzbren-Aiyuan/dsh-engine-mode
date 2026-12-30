@@ -229,7 +229,7 @@ dsh-engine-mode/
 │   ├── console.mjs           # 控制台/小队 Host API：配置保存、模板文件夹扫描、小队可视化数据
 │   ├── customization.mjs     # 本机 engine-mode 配置与模板文件夹扫描
 │   ├── teams.mjs             # 小队可视化数据层：会话→工作区解析、teams 读取/摘要/明细
-│   └── update.mjs            # GitHub 自动更新：版本比较、latest release 检查、下载到暂存
+│   └── update.mjs            # GitHub 自动更新：版本比较、latest release 检查、备份并覆盖安装
 ├── cordis.patch.yml          # Bundle 补丁：engine-mode 预设、persona（无第三方运行时）
 ├── locale/                   # 插件中英文元信息（zh.json / en.json）
 ├── docs/                     # CAPABILITIES.md / PROTOCOL.md / DETAIL(.zh).md / preview.svg
