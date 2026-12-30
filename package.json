@@ -1,0 +1,89 @@
+{
+  "name": "dsh-engine-mode",
+  "version": "1.4.0",
+  "private": true,
+  "description": "Self-contained DSH engineering agent: native team coordination (shared squad member pool), first-party CAD/Office/Zotero adapters, an Abaqus CAE bridge, a research-writing skill, workspace memory, Git, per-task review, and GitHub auto-update. No third-party runtime.",
+  "type": "module",
+  "license": "MIT",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "skills",
+    "!**/__pycache__/",
+    "!**/*.pyc",
+    "!**/*.bak*",
+    "icon.svg",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-sidebar-right"
+      ]
+    }
+  },
+  "engines": {
+    "node": ">=22.19.0",
+    "dsh": ">=0.2.2-rc.2"
+  },
+  "os": [
+    "win32"
+  ],
+  "peerDependencies": {
+    "@deepseek-ai/cordis": ">=4.0.0 <5",
+    "@deepseek-ai/dsh-attachment": ">=0.2.2-rc.2",
+    "@deepseek-ai/dsh-tools": ">=0.2.2-rc.2",
+    "@deepseek-ai/schemastery": ">=3.18.0 <4"
+  },
+  "scripts": {
+    "test": "npm run test:manifest && npm run test:native && npm run test:console && npm run test:teams && npm run test:update && npm run test:capabilities && npm run test:review && npm run test:logging",
+    "test:manifest": "node --test test/manifest.test.mjs",
+    "test:native": "node --test test/native.test.mjs",
+    "test:console": "node --test test/console.test.mjs",
+    "test:teams": "node --test test/teams.test.mjs",
+    "test:update": "node --test test/update.test.mjs",
+    "test:capabilities": "node --test test/capabilities.test.mjs",
+    "test:review": "node --test test/review-gate.test.js",
+    "test:logging": "node --test test/logging.test.mjs"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "agent-preset",
+    "self-contained",
+    "engineering",
+    "cad",
+    "cae",
+    "office",
+    "zotero",
+    "research-writing",
+    "teams",
+    "workspace-memory",
+    "git",
+    "review",
+    "auto-update"
+  ]
+}

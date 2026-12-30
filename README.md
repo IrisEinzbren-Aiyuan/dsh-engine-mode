@@ -8,7 +8,7 @@
 |---|---|
 | 插件名 | `dsh-engine-mode` |
 | 预设 | `engine-mode` / 工程模式 |
-| 版本 | 1.3.0 |
+| 版本 | 1.4.0 |
 | 宿主要求 | DSH ≥ 0.2.2-rc.2，Node ≥ 22.19.0 |
 | 平台 | Windows（`win32`） |
 | 许可 | 原创代码 MIT；内嵌第三方组件保留各自许可 |
@@ -16,6 +16,12 @@
 详细文档：[能力说明](./docs/CAPABILITIES.md) · [协议参考](./docs/PROTOCOL.md) · [第三方归属](./THIRD_PARTY_NOTICES.md)
 
 ![工程模式工作流示意](./docs/preview.svg)
+
+## 版本亮点（v1.4.0）
+
+- **对齐新版 persona**：新增 `engine_team_contract`（验收契约 define/satisfy/list）与 `engine_team_ping`（阶段心跳）；`engine_team_status` 返回 `roster` 与 `unsatisfied`；`engine_team_inbox` 支持 `since` 增量；`engine_member_apply` 支持 `override=true`。
+- **CAD 适配器**：`pwsh` 内联执行（避免中文路径 GBK 乱码）、SolidWorks 走 ROT/进程启动、新增 `geometry_report/verify/session`；读操作可指向工作区外只读文件，`save_as` 限工作区并需 `approve`。
+- **审核门禁**：`result --review <role>=<report>`，严格档要求每角色独立报告。
 
 ## 版本亮点（v1.3.0）
 

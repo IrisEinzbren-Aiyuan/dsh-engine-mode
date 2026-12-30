@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "工程模式",
+    "description": "自包含 DSH 工程 Agent：原生小队协作（工作区共享成员池）、原生 CAD/Office/Zotero 适配器、Abaqus CAE 本机桥与科研写作技能，并提供跨对话记忆、Git、意图拦截、按任务审核与 GitHub 自动更新，不依赖其他 DSH 插件或 npm 包。新建会话后选择“工程模式”。CAD/Office/CAE/Zotero 适配器通过 COM/socket/本机 API 驱动本机已安装软件，软件或桥不可用时工具返回 BLOCKED。审核默认关闭，可按任务开启；结果与证据须核验，不保证任何 AI 检测结果。侧边栏控制台可统一调整配置。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}
