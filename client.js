@@ -192,13 +192,11 @@ window.__ModuleLoader__.load({
         try {
           const payload = {
             intentGuard: !!(config && config.intentGuard),
-            reviewLoop: !!(config && config.reviewLoop),
-            reviewStrictness: Number(config && config.reviewStrictness) || 2,
+            reviewLevel: Number.isFinite(Number(config && config.reviewLevel)) ? Number(config.reviewLevel) : 0,
             customInstructions: (config && config.customInstructions) || '',
             templateFolder: (config && config.templateFolder) || '',
             autoUpdate: !!(config && config.autoUpdate),
-            logEnabled: !!(config && config.logEnabled),
-            logLevel: (config && config.logLevel) || 'info',
+            logTier: Number.isFinite(Number(config && config.logTier)) ? Number(config.logTier) : 3,
             logConsole: !!(config && config.logConsole),
           };
           const res = await apiRequest('/config', { method: 'POST', body: payload });
@@ -271,7 +269,7 @@ window.__ModuleLoader__.load({
       }
 
       const templates = (data && data.templates) || [];
-      const configValue = config || { intentGuard: true, reviewLoop: false, reviewStrictness: 2, customInstructions: '', templateFolder: '', autoUpdate: false, logEnabled: true, logLevel: 'info', logConsole: false };
+      const configValue = config || { intentGuard: true, reviewLevel: 0, customInstructions: '', templateFolder: '', autoUpdate: false, logTier: 3, logConsole: false };
 
       const UPDATE_TYPE_LABEL = { major: '大更新', minor: '中更新', patch: '小更新' };
       function renderUpdateCard() {
@@ -336,23 +334,9 @@ window.__ModuleLoader__.load({
         return h('div', { className: 'em-card' },
           h('h2', null, '调试日志'),
           h('p', { className: 'em-desc' }, '把插件运行日志写入本机日志文件，便于排查问题；按大小滚动保留，写日志绝不影响插件运行。'),
-          switchRow('em-log-enabled', '记录运行日志', '关闭后不再写入日志文件（保存或重启后生效）。', configValue.logEnabled, function (v) { setConfig(function (c) { return Object.assign({}, c, { logEnabled: v }); }); }),
+          sliderRow('em-log-tier', '日志等级', '档位越高记录越详细（关 / 错误 / 警告 / 信息 / 调试）。保存或重启后生效。', configValue.logTier, 4, ['关', '错误', '警告', '信息', '调试'], function (v) { setConfig(function (c) { return Object.assign({}, c, { logTier: v }); }); }),
           switchRow('em-log-console', '同时输出到控制台', '额外把日志写到进程 stderr，便于实时观察。', configValue.logConsole, function (v) { setConfig(function (c) { return Object.assign({}, c, { logConsole: v }); }); }),
-          h('div', { className: 'em-field', style: { marginTop: '14px' } },
-            h('label', { className: 'em-label', htmlFor: 'em-log-level' }, '日志级别'),
-            h('select', {
-              id: 'em-log-level',
-              value: String(configValue.logLevel || 'info'),
-              style: { padding: '6px 8px', borderRadius: '6px', border: '1px solid #c9cdd4', background: '#fff', minWidth: '180px' },
-              onChange: function (event) { var v = event.target.value; setConfig(function (c) { return Object.assign({}, c, { logLevel: v }); }); },
-            },
-              h('option', { value: 'debug' }, 'debug · 最详细'),
-              h('option', { value: 'info' }, 'info · 默认'),
-              h('option', { value: 'warn' }, 'warn · 仅警告与错误'),
-              h('option', { value: 'error' }, 'error · 仅错误')
-            ),
-            h('span', { className: 'em-help' }, logFile ? ('日志文件：' + logFile) : '日志文件位于 <DSH_HOME>/engine-mode/logs/engine-mode.log')
-          ),
+          h('div', { className: 'em-help', style: { marginTop: '6px' } }, logFile ? ('日志文件：' + logFile) : '日志文件位于 <DSH_HOME>/engine-mode/logs/engine-mode.log'),
           h('div', { className: 'em-actions', style: { marginTop: '8px' } },
             h('button', { type: 'button', className: 'em-btn', disabled: logBusy !== '', onClick: loadLogs },
               logBusy === 'load' ? h(Spinner) : null,
@@ -363,29 +347,30 @@ window.__ModuleLoader__.load({
         );
       }
 
+      function sliderRow(id, label, help, value, max, ticks, apply) {
+        var v = Math.min(max, Math.max(0, Number(value) || 0));
+        return h('div', { className: 'em-field', style: { marginTop: '14px' } },
+          h('label', { className: 'em-label', htmlFor: id }, label + '：' + (ticks[v] || '')),
+          h('input', {
+            id: id, type: 'range', min: 0, max: max, step: 1, value: v,
+            style: { width: '100%' },
+            onChange: function (event) { apply(Math.min(max, Math.max(0, Number(event.target.value) || 0))); },
+          }),
+          h('div', { style: { display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#6b7280', marginTop: '2px' } },
+            ticks.map(function (t, i) { return h('span', { style: i === v ? { fontWeight: 700, color: '#111827' } : null }, t); })
+          ),
+          h('span', { className: 'em-help' }, help)
+        );
+      }
+
       function renderConfig() {
         return h('div', null,
           h('div', { className: 'em-card' },
             h('h2', null, '行为开关'),
             h('p', { className: 'em-desc' }, '配置保存在本机 <DSH_HOME>/engine-mode/config.json，作用于之后创建或重启后的工程模式会话。'),
             switchRow('em-intent-guard', '操作者意图优先', '向会话注入意图优先与关键操作拦截提示。', configValue.intentGuard, function (v) { setConfig(function (c) { return Object.assign({}, c, { intentGuard: v }); }); }),
-            switchRow('em-review-loop', '循环审核', '交付前按任务书与交付物执行 engineering-review 循环，以 review_gate.js check 返回 0 为通过证据。', configValue.reviewLoop, function (v) { setConfig(function (c) { return Object.assign({}, c, { reviewLoop: v }); }); }),
+            sliderRow('em-review-level', '循环审核', '交付前按任务书与交付物执行 engineering-review 循环，以 review_gate.js check 返回 0 为通过证据。档位：关 / 宽松 / 适度 / 严格。', configValue.reviewLevel, 3, ['关', '宽松', '适度', '严格'], function (v) { setConfig(function (c) { return Object.assign({}, c, { reviewLevel: v }); }); }),
             switchRow('em-auto-update', '自动获取更新', '启动/打开控制台时自动检查并安装更新（覆盖安装后重启生效），并清理安装包与旧包。', configValue.autoUpdate, function (v) { setConfig(function (c) { return Object.assign({}, c, { autoUpdate: v }); }); }),
-            h('div', { className: 'em-field', style: { marginTop: '14px' } },
-              h('label', { className: 'em-label', htmlFor: 'em-review-strictness' }, '循环审核严格程度'),
-              h('select', {
-                id: 'em-review-strictness',
-                value: String(configValue.reviewStrictness || 2),
-                style: { padding: '6px 8px', borderRadius: '6px', border: '1px solid #c9cdd4', background: '#fff', minWidth: '180px' },
-                onChange: function (event) { var v = Number(event.target.value) || 2; setConfig(function (c) { return Object.assign({}, c, { reviewStrictness: v }); }); },
-              },
-                h('option', { value: '1' }, '1 · 宽松'),
-                h('option', { value: '2' }, '2 · 标准（默认）'),
-                h('option', { value: '3' }, '3 · 严格'),
-                h('option', { value: '4' }, '4 · 极严')
-              ),
-              h('span', { className: 'em-help' }, '档位越高要求越高：所需审查角色数、最少复审轮次与独立复核随之增加。')
-            )
           ),
           h('div', { className: 'em-card' },
             h('h2', null, '自定义与模板'),

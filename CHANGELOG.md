@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0
+
+- **循环审核改为四档滑块**：控制台改用滑块「关 / 宽松 / 适度 / 严格」（配置 `reviewLevel` 0–3）。`关`=不审核；`宽松/适度/严格` 映射到 `review_gate` 的 `--strictness` 1/3/4，档位越高要求角色数与复审轮次越多。
+- **运行日志记录所有使用情况**：所有工具调用（原生 + CAD/CAE/Office/Zotero）统一经日志包装，记录工具名、调用方、耗时、参数摘要（自动脱敏 token/password 等）与结果（ok / 非 ok / 抛错）。
+- **日志级别改为滑块**：控制台「日志等级」改用滑块「关 / 错误 / 警告 / 信息 / 调试」（配置 `logTier` 0–4，驱动 `logEnabled`+`logLevel`）。
+- 默认日志器在未被宿主配置前保持静默（避免测试写入真实用户目录）；`index.js` 挂载时按配置启用。
+
 ## 1.4.0
 
 - **小队协作增强（与 persona 一致）**：新增 `engine_team_contract`（验收契约 define/satisfy/list，metric/expected/tolerance/source）、`engine_team_ping`（成员阶段心跳）；`engine_team_status` 现在返回 `roster`（成员状态）与 `unsatisfied`（未满足判据）；`engine_team_inbox` 支持 `since` 增量；`engine_member_apply` 支持 `override=true`（角色不匹配时经同意新建）。

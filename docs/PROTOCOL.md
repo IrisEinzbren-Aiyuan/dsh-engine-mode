@@ -330,17 +330,24 @@ description: ...
 {
   "version": 1,
   "intentGuard": true,
+  "reviewLevel": 0,
   "reviewLoop": false,
   "reviewStrictness": 2,
   "customInstructions": "",
   "templateFolder": "",
-  "autoUpdate": false
+  "autoUpdate": false,
+  "logTier": 3,
+  "logEnabled": true,
+  "logLevel": "info",
+  "logConsole": false
 }
 ```
 
 - `intentGuard`：是否注入 `dsh-engine-mode.native-intent` 原生系统提示词段。
-- `reviewLoop`：循环审核总开关，默认 `false`；为 `true` 时 `lib/native.mjs` 把循环审核要求注入 `dsh-engine-mode.customization` 系统提示词段，要求新建/重启后的工程模式会话在交付前执行 `engineering-review` 循环并以 `review_gate.js check` 返回 0 为通过证据。具体门禁仍保存在工作区 `.dsh-engine-mode/review/<taskId>.json`。
-- `reviewStrictness`：循环审核严格程度 1–4（默认 2）。写入系统提示词，并作为 `review_gate.js enable --strictness` 的取值；3 档要求 ≥2 个审查角色、≥2 轮方可批准，4 档要求 ≥3 个角色、≥3 轮。
+- `reviewLevel`：循环审核档位 **0 关 / 1 宽松 / 2 适度 / 3 严格**（控制台滑块）。>0 即启用审核；宽松/适度/严格映射到 `review_gate --strictness` 1/3/4，并要求相应角色数与复审轮次。
+- `reviewLoop` / `reviewStrictness`：由 `reviewLevel` 派生的快照（`reviewLoop = reviewLevel>0`，`reviewStrictness` 为对应 gate 严格度），保留以兼容旧配置。
+- `logTier`：日志等级滑块 **0 关 / 1 错误 / 2 警告 / 3 信息 / 4 调试**（控制台滑块），驱动 `logEnabled` 与 `logLevel`。
+- `logEnabled` / `logLevel` / `logConsole`：日志开关、级别与是否镜像到 stderr；所有工具调用均写入运行日志（工具名 / 调用方 / 耗时 / 参数摘要（脱敏）/ 结果）。
 - `customInstructions`：最多 8000 字符；追加到工程模式系统提示词。
 - `templateFolder`：论文模板文件夹**绝对路径**，空串表示不使用；非空时必须是已存在的目录（`POST /config` 校验）。`lib/native.mjs` 会把该路径与当前扫描到的模板清单注入系统提示词，指导会话自动匹配并复制副本套用，不修改模板原文件。
 - `autoUpdate`：是否自动从 GitHub 仓库获取更新，默认 `false`。为 `true` 时，`engine-mode-console` 插件启动与控制台打开时会检查 `IrisEinzbren-Aiyuan/dsh-engine-mode` 的 latest release，发现新版本即**下载并安装**（覆盖前先把当前版本备份到 `<DSH_HOME>/engine-mode/plugin-backups/`）并清理安装包与旧包；需重启/重载 DSH 后生效（详见 §10）。
